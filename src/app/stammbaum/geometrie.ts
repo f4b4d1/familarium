@@ -1,4 +1,5 @@
-// Geometrische Prüfung des Gesamtplans: keine Linien übereinander, keine Linie durch Kästchen oder Beschriftungen.
+// Geometrische Prüfung des Gesamtplans: keine Linien übereinander oder über Kreuz, keine Linie durch Kästchen,
+// Knöpfe oder Beschriftungen, nichts überlappt.
 
 import { BOX_H, BOX_W, NOTCH, type TreeLayout } from './layout.ts';
 
@@ -55,9 +56,17 @@ export function check(layout: TreeLayout) {
   const all = layout.connectors.flatMap((connector) => segments(connector.key, connector.d));
   const boxes: Rect[] = layout.boxes.map((box) => ({ key: box.key, left: box.x, top: box.y, right: box.x + BOX_W, bottom: box.y + BOX_H + NOTCH }));
   const labels: Rect[] = layout.labels.map((label) => {
-    const width = Math.max(...label.lines.map((line) => Math.min(line.length, 30))) * 6.4;
-    return { key: label.key, left: label.x - width / 2, right: label.x + width / 2, top: label.y - 11, bottom: label.y - 11 + label.lines.length * 14 };
+    const width = Math.max(...label.lines.map((line) => Math.min(line.length, label.maxChars))) * 5.6;
+    const left = label.anchor === 'start' ? label.x : label.x - width / 2;
+    return { key: label.key, left, right: left + width, top: label.y - 10, bottom: label.y - 10 + label.lines.length * 14 };
   });
+  const toggles: Rect[] = layout.toggles.map((toggle) => ({
+    key: toggle.key,
+    left: toggle.x - 10,
+    right: toggle.x + 10,
+    top: toggle.y - 10,
+    bottom: toggle.y + 10,
+  }));
 
   const overlaps: string[] = [];
   for (let i = 0; i < all.length; i++) {
@@ -65,15 +74,33 @@ export function check(layout: TreeLayout) {
       if (all[i]!.key !== all[j]!.key && collinearOverlap(all[i]!, all[j]!)) overlaps.push(`${all[i]!.key} ↔ ${all[j]!.key}`);
     }
   }
-  const throughBoxes = all.flatMap((s) => boxes.filter((r) => crosses(s, r)).map((r) => `${s.key} durch ${r.key}`));
-  const throughLabels = all.flatMap((s) => labels.filter((r) => crosses(s, r)).map((r) => `${s.key} durch ${r.key}`));
+  // Für Linien zählt die genaue Form: Kästchen ohne Spitze plus die schmale Spitze unten in der Mitte.
+  const shapes: Rect[] = layout.boxes.flatMap((box) => [
+    { key: box.key, left: box.x, top: box.y, right: box.x + BOX_W, bottom: box.y + BOX_H },
+    { key: box.key, left: box.x + BOX_W / 2 - NOTCH, top: box.y + BOX_H - 1, right: box.x + BOX_W / 2 + NOTCH, bottom: box.y + BOX_H + NOTCH },
+  ]);
+  const throughBoxes = all.flatMap((s) => shapes.filter((r) => crosses(s, r)).map((r) => `${s.key} durch ${r.key}`));
+  const throughLabels = all.flatMap((s) => [...labels, ...toggles].filter((r) => crosses(s, r)).map((r) => `${s.key} durch ${r.key}`));
+
+  // Kreuzungen: ein waagerechtes und ein senkrechtes Stück schneiden sich im Inneren beider (T-Stöße sind erlaubt).
+  const crossings: string[] = [];
+  const horizontal = all.filter((s) => s.y1 === s.y2);
+  const vertical = all.filter((s) => s.x1 === s.x2);
+  for (const h of horizontal) {
+    for (const v of vertical) {
+      if (h.key === v.key) continue;
+      if (v.x1 > h.x1 + EPS && v.x1 < h.x2 - EPS && h.y1 > v.y1 + EPS && h.y1 < v.y2 - EPS) crossings.push(`${h.key} × ${v.key}`);
+    }
+  }
+
   const boxCollisions: string[] = [];
-  for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i]!;
-      const b = boxes[j]!;
+  const solid = [...boxes, ...labels, ...toggles];
+  for (let i = 0; i < solid.length; i++) {
+    for (let j = i + 1; j < solid.length; j++) {
+      const a = solid[i]!;
+      const b = solid[j]!;
       if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) boxCollisions.push(`${a.key} ↔ ${b.key}`);
     }
   }
-  return { overlaps, throughBoxes, throughLabels, boxCollisions };
+  return { overlaps, crossings, throughBoxes, throughLabels, boxCollisions };
 }

@@ -15,7 +15,7 @@ import { formatFuzzyDate, sortKey } from '../domain/dates.ts';
 import { computeGenerations, formatGeneration } from '../domain/generations.ts';
 import { computeKekuleNumbers } from '../domain/kekule.ts';
 import { protectionOf } from '../domain/protection.ts';
-import type { Dataset, EventClaim, Lineage, Partnership, Place, Source } from '../domain/schema.ts';
+import type { Dataset, EventClaim, FuzzyDate, Lineage, Partnership, Place, Source } from '../domain/schema.ts';
 
 export interface Kurzinfo {
   id: string;
@@ -26,6 +26,8 @@ export interface Kurzinfo {
   birthSurname?: string;
   born?: string;
   died?: string;
+  /** Kurzform für kleine Kästchen: „* um 1560  † vor 1611". */
+  years: string;
   occupation?: string;
   generation?: number;
   generationLabel?: string;
@@ -59,6 +61,8 @@ export interface Modell {
   claimText(claim: EventClaim | undefined): string | undefined;
   marriageClaim(partnership: Partnership): EventClaim | undefined;
   marriageText(partnership: Partnership): string | undefined;
+  /** Kurzform für den Baum: „⚭ 5.2.1611 Musterdorf". */
+  marriageShort(partnership: Partnership): string;
   isDivorced(partnership: Partnership): boolean;
   partnershipsSorted(personId: string): Partnership[];
   childrenOf(partnership: Partnership): Kind[];
@@ -119,6 +123,9 @@ export function erstelleModell(dataset: Dataset): Modell {
       birthSurname: birthSurname(person),
       born: claimText(birth),
       died: death ? (claimText(death) ?? 'verstorben') : undefined,
+      years: [birth?.date ? `* ${yearText(birth.date)}` : '', death?.date ? `† ${yearText(death.date)}` : '']
+        .filter(Boolean)
+        .join('  '),
       occupation: occupation?.value,
       generation,
       generationLabel: generation === undefined ? undefined : formatGeneration(generation),
@@ -159,6 +166,11 @@ export function erstelleModell(dataset: Dataset): Modell {
       const text = claimText(claim);
       return text ? `⚭ ${text}` : '⚭';
     },
+    marriageShort(partnership) {
+      const claim = marriageClaim(partnership);
+      const parts = [claim?.date ? formatFuzzyDate(claim.date) : undefined, placeName(claim?.placeId)].filter(Boolean);
+      return ['⚭', ...parts].join(' ');
+    },
     isDivorced: (partnership) => partnership.events.some((event) => event.type === 'divorce'),
     partnershipsSorted(personId) {
       return [...index.partnershipsOf(personId)].sort((a, b) => {
@@ -187,6 +199,22 @@ export function erstelleModell(dataset: Dataset): Modell {
     allePersonen: () => dataset.persons.map((person) => kurz(person.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')),
   };
   return modell;
+}
+
+/** Nur das Jahr eines unscharfen Datums, mit „um", „vor", „nach". */
+export function yearText(date: FuzzyDate): string {
+  switch (date.kind) {
+    case 'exact':
+      return String(date.date.year);
+    case 'about':
+      return `um ${date.date.year}`;
+    case 'before':
+      return `vor ${date.date.year}`;
+    case 'after':
+      return `nach ${date.date.year}`;
+    case 'between':
+      return `${date.from.year}–${date.to.year}`;
+  }
 }
 
 export const EVENT_LABEL: Record<string, string> = {
