@@ -50,10 +50,14 @@ function PersonBox({ m, box, selected, mine, onSelect, overview }: {
     );
   }
 
+  // Blutlinie: Nachkommen des Stammvaters (auch als Partner eines anderen Nachkommen) und seine Vorfahren.
+  const blood = box.kind === 'descendant' || box.kind === 'reference' || box.kind === 'ancestor';
   const second =
     box.kind === 'reference'
       ? '↗ auch in eigener Linie'
-      : [s.years, KIND_LABEL[box.childKind ?? '']].filter(Boolean).join(' · ') || (s.birthSurname ? `geb. ${s.birthSurname}` : '');
+      : box.kind === 'partner'
+        ? [s.birthSurname ? `geb. ${s.birthSurname}` : '', s.years].filter(Boolean).join(' · ')
+        : [s.years, KIND_LABEL[box.childKind ?? '']].filter(Boolean).join(' · ');
   const tooltip = [
     s.name,
     s.birthSurname ? `geb. ${s.birthSurname}` : '',
@@ -68,8 +72,9 @@ function PersonBox({ m, box, selected, mine, onSelect, overview }: {
     <g transform={`translate(${box.x},${box.y})`} className={classes} onClick={click}>
       <title>{tooltip}</title>
       <path d={boxPath()} />
+      {blood ? <rect className="blood" x={3} y={6} width={4} height={BOX_H - 12} rx={2} /> : null}
       <text x={BOX_W / 2} y={19} textAnchor="middle" className="box-name">
-        {clip(s.name, 24)}
+        {clip(s.name, 22)}
       </text>
       <text x={BOX_W / 2} y={36} textAnchor="middle" className="box-sub">
         {clip(second, 26)}
@@ -95,6 +100,46 @@ function ToggleButton({ toggle, onToggle }: { toggle: Toggle; onToggle: (id: str
         {toggle.hidden ? '+' : '−'}
       </text>
     </g>
+  );
+}
+
+/** Erklärt Kästchen und Linien; lässt sich einklappen. */
+function Legende() {
+  const [offen, setOffen] = useState(true);
+  if (!offen) {
+    return (
+      <button className="legende-knopf tool wide" onClick={() => setOffen(true)}>
+        Legende
+      </button>
+    );
+  }
+  return (
+    <div className="legende">
+      <button className="close" onClick={() => setOffen(false)} aria-label="Legende ausblenden">
+        ✕
+      </button>
+      <svg width="200" height="150" aria-hidden>
+        <g className="box descendant" transform="translate(4,6)">
+          <rect width="34" height="20" rx="4" className="legende-box" />
+          <rect className="blood" x={2} y={4} width={3} height={12} rx={1.5} />
+        </g>
+        <text x="48" y="21">Blutlinie</text>
+        <g className="box partner" transform="translate(4,34)">
+          <rect width="34" height="20" rx="4" className="legende-box" />
+        </g>
+        <text x="48" y="49">eingeheiratet</text>
+        <g className="box descendant mine" transform="translate(4,62)">
+          <rect width="34" height="20" rx="4" className="legende-box" />
+          <rect className="blood" x={2} y={4} width={3} height={12} rx={1.5} />
+        </g>
+        <text x="48" y="77">meine Vorfahren</text>
+        <path d="M4,102 H38" className="connector marriage" />
+        <path d="M4,102 H38" className="connector marriage-gap" />
+        <text x="48" y="106">Ehe</text>
+        <path d="M4,130 H38" className="connector" />
+        <text x="48" y="134">Abstammung</text>
+      </svg>
+    </div>
   );
 }
 
@@ -247,12 +292,20 @@ export function Gesamtplan({ m, selected, onSelect }: { m: Modell; selected: str
               height={layout.rowHeight(generation)}
             />
           ))}
-          {layout.connectors.map((connector) => (
-            <path key={connector.key} d={connector.d} className={`connector${connector.mine ? ' mine' : ''}${connector.dashed ? ' dashed' : ''}`} />
+          {layout.frames.map((frame) => (
+            <rect key={frame.key} className="frame" x={frame.x} y={frame.y} width={frame.width} height={frame.height} rx={10} />
           ))}
-          {layout.dots.map((dot) => (
-            <circle key={dot.key} cx={dot.x} cy={dot.y} r={4} className={`knot${dot.mine ? ' mine' : ''}`} />
-          ))}
+          {layout.connectors.map((connector) =>
+            connector.double ? (
+              // Doppellinie: breite Linie, darüber eine schmale in der Rahmenfarbe.
+              <g key={connector.key}>
+                <path d={connector.d} className={`connector marriage${connector.mine ? ' mine' : ''}`} />
+                <path d={connector.d} className="connector marriage-gap" />
+              </g>
+            ) : (
+              <path key={connector.key} d={connector.d} className={`connector${connector.mine ? ' mine' : ''}${connector.dashed ? ' dashed' : ''}`} />
+            ),
+          )}
           {overview
             ? null
             : layout.labels.map((label) => (
@@ -294,6 +347,8 @@ export function Gesamtplan({ m, selected, onSelect }: { m: Modell; selected: str
           );
         })}
       </div>
+
+      <Legende />
 
       <svg
         className="minimap"

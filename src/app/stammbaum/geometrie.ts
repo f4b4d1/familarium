@@ -93,6 +93,26 @@ export function check(layout: TreeLayout) {
     }
   }
 
+  // Rahmen um Paare dürfen sich nicht berühren; Knöpfe liegen außerhalb jedes Rahmens.
+  const frames: Rect[] = layout.frames.map((frame) => ({
+    key: frame.key,
+    left: frame.x,
+    top: frame.y,
+    right: frame.x + frame.width,
+    bottom: frame.y + frame.height,
+  }));
+  for (let i = 0; i < frames.length; i++) {
+    for (let j = i + 1; j < frames.length; j++) {
+      const a = frames[i]!;
+      const b = frames[j]!;
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) crossings.push(`Rahmen ${a.key} ↔ ${b.key}`);
+    }
+    for (const toggle of toggles) {
+      const a = frames[i]!;
+      if (a.left < toggle.right && toggle.left < a.right && a.top < toggle.bottom && toggle.top < a.bottom) crossings.push(`Knopf ${toggle.key} in ${a.key}`);
+    }
+  }
+
   const boxCollisions: string[] = [];
   const solid = [...boxes, ...labels, ...toggles];
   for (let i = 0; i < solid.length; i++) {

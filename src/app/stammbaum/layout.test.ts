@@ -37,7 +37,7 @@ describe('Gesamtplan-Anordnung', () => {
   it('ist ganz ausgeklappt deutlich schmaler als eine Spalte je Person', () => {
     const layout = layoutTree(m, new Set(), mine);
     const columns = (layout.maxX - layout.minX) / 160;
-    expect(columns).toBeLessThan(m.descendants.size / 2);
+    expect(columns).toBeLessThan(m.descendants.size * 0.6);
   });
 
   it('findet den Weg, der aufgeklappt sein muss, auch für Eingeheiratete', () => {

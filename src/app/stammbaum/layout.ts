@@ -1,5 +1,9 @@
 // Anordnung des Gesamtplans (kompakt): Nachkommen des Stammvaters in Generationszeilen.
 //
+// Lesbarkeit:
+// - Ein Paar steht in einem gemeinsamen Rahmen („Familienkarte"); Geschwister sind lose Kästchen.
+// - Ehe = Doppellinie, Abstammung = einfache Linie. Blutlinie und Eingeheiratete unterscheidet die Darstellung.
+//
 // Damit der Baum nicht endlos breit wird:
 // - Ehepartner stehen unter der Person, nicht daneben („Familienblock").
 // - Geschwister ohne sichtbare Kinder (kinderlos oder eingeklappt) stehen untereinander an einem Kamm,
@@ -18,18 +22,20 @@ import { ordinal, type Kind, type Modell } from '../modell.ts';
 export const BOX_W = 160;
 export const BOX_H = 46;
 export const NOTCH = 6;
-const SIBLING_GAP = 20;
+const SIBLING_GAP = 28;
 /** Abstand zwischen Person und Partner (darin steht die Heiratsangabe). */
 const COUPLE_GAP = 24;
-const STACK_GAP = 14;
+const STACK_GAP = 20;
 /** Einzug gestapelter Geschwister rechts vom Kamm. */
-const STACK_INDENT = 14;
-/** Abstand der Spuren bei mehreren Ehen. */
-const LANE = 6;
+const STACK_INDENT = 16;
+/** Abstand paralleler Linien (Spuren bei mehreren Ehen, Kinderleisten): weit genug, um sie auch klein zu unterscheiden. */
+const LANE = 14;
+const BAR_STEP = 22;
+/** Innenabstand des Rahmens um ein Paar. */
+export const FRAME_PAD = 6;
 /** Platz unter einem Block für den Knopf zum Ein-/Ausklappen. */
-export const TOGGLE_SPACE = 30;
-const BAR_BASE = 16;
-const BAR_STEP = 8;
+const TOGGLE_SPACE = 36;
+const BAR_BASE = 18;
 const ROW_MIN = BOX_H + 70;
 /** Zeichen, die in eine Heiratsangabe neben der Ehelinie passen. */
 const LABEL_CHARS = 23;
@@ -59,6 +65,17 @@ export interface Connector {
   d: string;
   mine: boolean;
   dashed?: boolean;
+  /** Ehe: als Doppellinie zeichnen. */
+  double?: boolean;
+}
+
+/** Rahmen um ein Paar (Person mit ihren Partnern). */
+export interface Frame {
+  key: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface Label {
@@ -77,7 +94,7 @@ export interface TreeLayout {
   toggles: Toggle[];
   connectors: Connector[];
   labels: Label[];
-  dots: { key: string; x: number; y: number; mine: boolean }[];
+  frames: Frame[];
   minGeneration: number;
   maxGeneration: number;
   minX: number;
@@ -144,10 +161,16 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
   const hasKids = (id: string) => owned(id).some((partnership) => m.childrenOf(partnership).length > 0);
   const expanded = (id: string) => hasKids(id) && !collapsed.has(id);
   const multi = (id: string) => owned(id).length >= 2;
-  const leftPad = (id: string) => (expanded(id) && multi(id) ? LANE * (owned(id).length - 1) + 6 : 0);
-  const rightPad = (id: string) => (multi(id) ? LANE * owned(id).length + 6 : 0);
+  const framed = (id: string) => owned(id).length > 0;
+  // Links: Rahmenrand, bei mehreren Ehen mit Kindern außerhalb davon die Spuren der Kinderlinien.
+  const leftPad = (id: string) =>
+    !framed(id) ? 0 : expanded(id) && multi(id) ? FRAME_PAD + 10 + LANE * (owned(id).length - 2) : FRAME_PAD;
+  // Rechts: bei mehreren Ehen liegen die Ehe-Spuren im Rahmen.
+  const laneX = (i: number) => BOX_W + 10 + LANE * i;
+  const rightPad = (id: string) => (!framed(id) ? 0 : multi(id) ? laneX(owned(id).length - 1) - BOX_W + 10 : FRAME_PAD);
   const unitW = (id: string) => leftPad(id) + BOX_W + rightPad(id);
-  const blockBottom = (id: string) => BOX_H + owned(id).length * (COUPLE_GAP + BOX_H) + NOTCH;
+  /** Unterkante des Blocks (letztes Kästchen mit Spitze, bei Rahmen inklusive Rand). */
+  const blockBottom = (id: string) => BOX_H + owned(id).length * (COUPLE_GAP + BOX_H) + NOTCH + (framed(id) ? 4 : 0);
   const unitH = (id: string) => blockBottom(id) + (hasKids(id) ? TOGGLE_SPACE : 0);
 
   const slotsCache = new Map<string, Slot[]>();
@@ -228,7 +251,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
     toggles: [],
     connectors: [],
     labels: [],
-    dots: [],
+    frames: [],
     minGeneration,
     maxGeneration,
     minX: 0,
@@ -242,6 +265,15 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
   function drawUnit(id: string, bx: number, y: number, childKind?: string): Map<string, { x: number; d: string }> {
     const partnerships = owned(id);
     const k = partnerships.length;
+    if (k > 0) {
+      layout.frames.push({
+        key: `f-${id}`,
+        x: bx - FRAME_PAD,
+        y: y - FRAME_PAD,
+        width: FRAME_PAD + BOX_W + rightPad(id),
+        height: FRAME_PAD + blockBottom(id),
+      });
+    }
     layout.boxes.push({ key: `d-${id}`, personId: id, kind: 'descendant', x: bx, y, childKind });
     const exits = new Map<string, { x: number; d: string }>();
 
@@ -257,8 +289,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
 
       if (k === 1) {
         const lx = bx + 14;
-        layout.connectors.push({ key: `m-${partnership.id}`, d: `M${lx},${y + BOX_H} V${py}`, mine: coupleMine, dashed });
-        layout.dots.push({ key: `k-${partnership.id}`, x: lx, y: y + BOX_H + COUPLE_GAP / 2, mine: coupleMine });
+        layout.connectors.push({ key: `m-${partnership.id}`, d: `M${lx},${y + BOX_H} V${py}`, mine: coupleMine, dashed, double: !dashed });
         layout.labels.push({
           key: `l-${partnership.id}`,
           x: lx + 10,
@@ -271,15 +302,15 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
         exits.set(partnership.id, { x: bx + BOX_W / 2, d: `M${bx + BOX_W / 2},${py + BOX_H + NOTCH}` });
       } else {
         // Äußere Spuren beginnen weiter oben an der Person, damit sich keine Linien kreuzen.
-        const lane = bx + BOX_W + 6 + LANE * i;
-        const startY = y + BOX_H - 10 - 8 * i;
+        const lane = bx + laneX(i);
+        const startY = y + BOX_H - 9 - 14 * i;
         layout.connectors.push({
           key: `m-${partnership.id}`,
           d: `M${bx + BOX_W},${startY} H${lane} V${py + BOX_H / 2} H${bx + BOX_W}`,
           mine: coupleMine,
           dashed,
+          double: !dashed,
         });
-        layout.dots.push({ key: `k-${partnership.id}`, x: lane, y: py + BOX_H / 2, mine: coupleMine });
         layout.labels.push({
           key: `l-${partnership.id}`,
           x: bx + 4,
@@ -293,7 +324,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
           // Die letzte Ehe steht unten im Block: Kinderlinie mittig nach unten.
           exits.set(partnership.id, { x: bx + BOX_W / 2, d: `M${bx + BOX_W / 2},${py + BOX_H + NOTCH}` });
         } else {
-          const gutter = bx - 6 - LANE * (k - 2 - i);
+          const gutter = bx - FRAME_PAD - 10 - LANE * (k - 2 - i);
           exits.set(partnership.id, { x: gutter, d: `M${bx},${py + BOX_H / 2} H${gutter}` });
         }
       }
@@ -305,14 +336,14 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
         key: `t-${id}`,
         personId: id,
         x: bx + 14,
-        y: y + blockBottom(id) + 14,
+        y: y + blockBottom(id) + 18,
         hidden: isCollapsed ? countDescendants(id) : undefined,
       });
       if (isCollapsed) {
         layout.labels.push({
           key: `h-${id}`,
           x: bx + 30,
-          y: y + blockBottom(id) + 18,
+          y: y + blockBottom(id) + 22,
           lines: [`${countDescendants(id)} Nachkommen`],
           anchor: 'start',
           maxChars: 20,
@@ -350,7 +381,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
           let cx: number;
           if (slot.type === 'tree') cx = place(child.id, slotLeft, generation + 1, child.kind);
           else {
-            const bx = slotLeft + (width - unitW(child.id)) / 2;
+            const bx = slotLeft + (width - unitW(child.id)) / 2 + leftPad(child.id);
             drawUnit(child.id, bx, nextTop, child.kind);
             cx = bx + BOX_W / 2;
           }
@@ -369,7 +400,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
           let y = nextTop;
           let lastMid = y;
           for (const item of slot.items) {
-            const bx = slotLeft + STACK_INDENT;
+            const bx = slotLeft + STACK_INDENT + leftPad(item.id);
             drawUnit(item.id, bx, y, item.kind);
             const childMine = coupleMine && mine.has(item.id);
             group.anyMine ||= childMine;
@@ -403,6 +434,17 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
       const level = isLast ? (lastOnTop ? k - 1 : 0) : lastOnTop || k === 1 ? group.index : group.index + 1;
       const barY = base - level * BAR_STEP;
       for (const line of group.lines) layout.connectors.push(line(barY));
+      if (k >= 2) {
+        layout.labels.push({
+          key: `n-${group.partnership.id}`,
+          x: exit.x + 5,
+          y: barY - 5,
+          lines: [ordinal(group.index + 1)],
+          title: `Kinder aus der ${ordinal(group.index + 1)}. Ehe`,
+          anchor: 'start',
+          maxChars: 4,
+        });
+      }
       const all = [exit.x, ...group.points];
       layout.connectors.push({
         key: `b-${group.partnership.id}`,

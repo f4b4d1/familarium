@@ -290,3 +290,122 @@ svg.tree:active {
   font-size: 0.9rem;
   color: var(--ink-soft);
 }
+
+/* ── Paare, Blutlinie, Doppellinie ────────────────────────────────────────── */
+
+:root {
+  --frame-fill: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+
+.frame {
+  fill: var(--frame-fill);
+  stroke: color-mix(in srgb, var(--accent) 45%, var(--line));
+  stroke-width: 1.2;
+}
+
+.connector.marriage {
+  stroke-width: 5;
+  stroke-dasharray: none;
+}
+
+.connector.marriage.mine {
+  stroke: var(--highlight);
+  stroke-width: 5.5;
+}
+
+.connector.marriage-gap {
+  stroke: var(--frame-fill);
+  stroke-width: 1.6;
+}
+
+.blood {
+  fill: var(--accent);
+}
+
+/* Blutlinie: kräftig. Eingeheiratet: hell, dünner Rand, Name nicht fett. */
+.box.descendant path,
+.box.reference path,
+.box.ancestor path {
+  fill: var(--surface);
+  stroke-width: 1.6;
+}
+
+.box.partner path {
+  fill: color-mix(in srgb, var(--surface) 45%, var(--frame-fill));
+  stroke-width: 0.9;
+}
+
+.box.partner .box-name {
+  font-weight: 400;
+}
+
+/* ── Legende ──────────────────────────────────────────────────────────────── */
+
+.legende,
+.legende-knopf {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+}
+
+.legende {
+  padding: 10px 12px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.legende text {
+  font-size: 13px;
+  fill: var(--ink);
+}
+
+.legende .close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 0.75rem;
+}
+
+.legende .connector.marriage-gap {
+  stroke: var(--surface);
+}
+
+.legende-box {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.6;
+}
+
+.box.partner .legende-box {
+  fill: var(--surface-2);
+  stroke-width: 0.9;
+}
+
+.box.mine .legende-box {
+  stroke: var(--highlight);
+  stroke-width: 2.5;
+}
+
+/* Hervorhebungen müssen die Grundformen oben übersteuern. */
+.box:hover path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.box.mine path {
+  stroke: var(--highlight);
+  stroke-width: 2.5;
+}
+
+.box.selected path {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+
+.legende .box {
+  cursor: default;
+}
