@@ -567,3 +567,103 @@ svg.foto {
   font: inherit;
   resize: vertical;
 }
+
+.recherche-liste li {
+  flex-wrap: wrap;
+}
+
+.recherche-liste li.aufgeklappt {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 6px 0;
+}
+
+.frage-titel {
+  display: block;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.frage-titel:hover {
+  color: var(--accent);
+}
+
+.recherche-liste li > .frage-details {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 4px 2px;
+}
+
+.frage-details h4 {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+}
+
+.frage-notiz {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--line);
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
+
+.frage-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.segmented button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.suchversuche {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.suchversuche th {
+  text-align: left;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.suchversuche td {
+  padding: 6px 8px;
+  border-bottom: 1px dashed var(--line);
+  vertical-align: top;
+}
+
+.suchversuche .schmal {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.suchversuche .ergebnis-found {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.frage-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.dialog input[type='date'] {
+  align-self: flex-start;
+}

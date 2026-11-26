@@ -7,6 +7,8 @@
 // - Jede neue Angabe hat eine Quelle (ADR 0002). Vorausgewählt ist „Familienwissen" (Q42).
 // - Neue Kennungen beginnen mit „app-", damit erkennbar bleibt, was in der App entstanden ist.
 
+import { indexDataset } from '../../domain/dataset.ts';
+import { isProtected } from '../../domain/protection.ts';
 import type {
   Citation,
   ClaimStatus,
@@ -20,6 +22,8 @@ import type {
   PartnershipEventType,
   Person,
   PersonEventType,
+  ResearchQuestion,
+  SearchAttempt,
   Sex,
   Source,
   SourceKind,
@@ -448,38 +452,149 @@ export function personLoeschen(alt: Dataset, personId: string): Dataset {
   return d;
 }
 
-// ── Recherche ─────────────────────────────────────────────────────────────────
 
-export interface NeueFrage {
+// ── Recherche ─────────────────────────────────────────────────────────────────
+//
+// Fragen zu geschützten Personen bleiben offen (`open`) und dürfen nicht für Claude vorgemerkt werden,
+// denn Claude recherchiert sie nicht extern (ADR 0003). Alle anderen neuen Fragen sind vorgemerkt (`queued`).
+
+export interface FrageEingabe {
   question: string;
   personIds: string[];
+  note?: string;
+}
+
+export interface NeueFrage extends FrageEingabe {
   /** Kennung der Lücke, aus der die Frage entsteht; fehlt bei selbst gestellten Fragen. */
   gapId?: string;
-  /**
-   * Für Claude vormerken (`queued`) oder offen lassen (`open`). Fragen zu geschützten Personen bleiben offen,
-   * denn Claude recherchiert sie nicht extern (ADR 0003).
-   */
-  status: 'open' | 'queued';
+}
+
+export interface SuchversuchEingabe {
+  /** Tag der Suche als „2026-11-27“; fehlt er, gilt heute. */
+  date?: string;
+  portal: string;
+  query: string;
+  url?: string;
+  result: SearchAttempt['result'];
+  note?: string;
+}
+
+/** Status, in denen eine Frage bei Claude liegt; für geschützte Personen nicht erlaubt. */
+const BEI_CLAUDE: ResearchQuestion['status'][] = ['queued', 'in-progress'];
+
+function frage(d: Dataset, id: string): ResearchQuestion {
+  const gefunden = d.researchQuestions.find((candidate) => candidate.id === id);
+  if (!gefunden) throw new AenderungsFehler('Diese Frage gibt es nicht mehr.');
+  return gefunden;
+}
+
+/** Ob unter den Personen jemand geschützt ist (ADR 0003). */
+export function betrifftGeschuetzte(d: Dataset, personIds: readonly string[], heute = new Date()): boolean {
+  const index = indexDataset(d);
+  return personIds.some((id) => isProtected(index, id, heute));
+}
+
+function frageFelder(d: Dataset, eingabe: FrageEingabe) {
+  const question = leer(eingabe.question);
+  if (!question) throw new AenderungsFehler('Bitte die Frage eingeben.');
+  for (const personId of eingabe.personIds) person(d, personId);
+  return { question, personIds: [...new Set(eingabe.personIds)], note: leer(eingabe.note) };
 }
 
 export function frageAnlegen(alt: Dataset, neu: NeueFrage, heute = new Date()): { daten: Dataset; id: string } {
-  const question = leer(neu.question);
-  if (!question) throw new AenderungsFehler('Bitte die Frage eingeben.');
   const d = klon(alt);
-  for (const personId of neu.personIds) person(d, personId);
-  if (neu.gapId && d.researchQuestions.some((frage) => frage.gapId === neu.gapId)) {
+  const { question, personIds, note } = frageFelder(d, neu);
+  if (neu.gapId && d.researchQuestions.some((candidate) => candidate.gapId === neu.gapId)) {
     throw new AenderungsFehler('Zu dieser Lücke gibt es schon eine Frage.');
   }
   const id = neueId(d, 'app-q-');
   d.researchQuestions.push({
     id,
     question,
-    personIds: [...new Set(neu.personIds)],
+    personIds,
     origin: neu.gapId ? 'gap' : 'manual',
     ...(neu.gapId ? { gapId: neu.gapId } : {}),
-    status: neu.status,
+    status: betrifftGeschuetzte(d, personIds, heute) ? 'open' : 'queued',
     createdAt: isoDatum(heute),
     attempts: [],
+    ...(note ? { note } : {}),
   });
   return { daten: d, id };
+}
+
+/** Text, Personen und Notiz ändern. Kommt eine geschützte Person dazu, geht die Frage von Claude zurück (offen). */
+export function frageAendern(alt: Dataset, id: string, eingabe: FrageEingabe, heute = new Date()): Dataset {
+  const d = klon(alt);
+  const f = frage(d, id);
+  const { question, personIds, note } = frageFelder(d, eingabe);
+  f.question = question;
+  f.personIds = personIds;
+  if (note) f.note = note;
+  else delete f.note;
+  if (BEI_CLAUDE.includes(f.status) && betrifftGeschuetzte(d, personIds, heute)) f.status = 'open';
+  return d;
+}
+
+export function frageStatusSetzen(alt: Dataset, id: string, status: ResearchQuestion['status'], heute = new Date()): Dataset {
+  const d = klon(alt);
+  const f = frage(d, id);
+  if (BEI_CLAUDE.includes(status) && betrifftGeschuetzte(d, f.personIds, heute)) {
+    throw new AenderungsFehler('Die Frage betrifft eine geschützte Person. Claude recherchiert sie nicht extern; sie bleibt bei dir.');
+  }
+  f.status = status;
+  return d;
+}
+
+/** Angaben, die aus dieser Frage stammen (Vorschläge der Recherche). */
+function angabenAusFrage(d: Dataset, id: string): number {
+  const angaben = [
+    ...d.persons.flatMap((p) => [...p.names, ...p.events.flatMap((event) => event.claims)]),
+    ...d.partnerships.flatMap((pa) => [...pa.events.flatMap((event) => event.claims), ...pa.children]),
+  ];
+  return angaben.filter((angabe) => angabe.researchQuestionId === id).length;
+}
+
+export function darfFrageLoeschen(d: Dataset, id: string): boolean {
+  return angabenAusFrage(d, id) === 0;
+}
+
+export function frageLoeschen(alt: Dataset, id: string): Dataset {
+  frage(alt, id);
+  if (!darfFrageLoeschen(alt, id)) {
+    throw new AenderungsFehler('Aus dieser Frage stammen Angaben. Die Frage bleibt als Beleg erhalten; setze sie stattdessen auf „beantwortet“ oder „erfolglos“.');
+  }
+  const d = klon(alt);
+  d.researchQuestions = d.researchQuestions.filter((candidate) => candidate.id !== id);
+  return d;
+}
+
+export function suchversuchHinzufuegen(alt: Dataset, frageId: string, eingabe: SuchversuchEingabe, heute = new Date()): Dataset {
+  const portal = leer(eingabe.portal);
+  const query = leer(eingabe.query);
+  if (!portal) throw new AenderungsFehler('Bitte angeben, wo gesucht wurde (Portal, Archiv, Buch).');
+  if (!query) throw new AenderungsFehler('Bitte angeben, wonach gesucht wurde.');
+  const date = leer(eingabe.date) ?? isoDatum(heute);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AenderungsFehler('Das Datum der Suche bitte als Tag angeben.');
+  const d = klon(alt);
+  const f = frage(d, frageId);
+  const url = leer(eingabe.url);
+  const note = leer(eingabe.note);
+  f.attempts.push({
+    id: neueId(d, 'app-sv-'),
+    date,
+    portal,
+    query,
+    ...(url ? { url } : {}),
+    result: eingabe.result,
+    ...(note ? { note } : {}),
+  });
+  return d;
+}
+
+export function suchversuchLoeschen(alt: Dataset, frageId: string, versuchId: string): Dataset {
+  const d = klon(alt);
+  const f = frage(d, frageId);
+  if (!f.attempts.some((versuch) => versuch.id === versuchId)) throw new AenderungsFehler('Diesen Suchversuch gibt es nicht mehr.');
+  f.attempts = f.attempts.filter((versuch) => versuch.id !== versuchId);
+  return d;
 }

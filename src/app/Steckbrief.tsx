@@ -17,7 +17,7 @@ import {
 import { AngabeDialog, ElternDialog, KindDialog, LoeschenDialog, NameDialog, PartnerDialog } from './bearbeiten/Formulare.tsx';
 import { useBearbeitung } from './bearbeiten/Kontext.tsx';
 import { FrageDialog } from './recherche/FrageDialog.tsx';
-import { FRAGE_STATUS } from './recherche/Recherche.tsx';
+import { FRAGE_STATUS } from './recherche/FrageEintrag.tsx';
 import { CONFIDENCE_LABEL, EVENT_LABEL, KIND_LABEL, ordinal, type Modell } from './modell.ts';
 
 const STATUS_LABEL: Record<string, string> = { suggested: 'Vorschlag', rejected: 'verworfen' };
@@ -170,7 +170,7 @@ function zuordnung(partnership: Partnership, childId: string): Parentage | undef
   return partnership.children.find((child) => child.childId === childId && child.status !== 'rejected');
 }
 
-export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onShowInOriginal }: {
+export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onShowInOriginal, onShowQuestion }: {
   m: Modell;
   personId: string;
   onSelect: (id: string) => void;
@@ -179,6 +179,8 @@ export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onSho
   onShowInTree?: (id: string) => void;
   /** Wechselt zum Original und zeigt das Kästchen der Person; fehlt im Original-Tab selbst. */
   onShowInOriginal?: (id: string) => void;
+  /** Wechselt zur Recherche und klappt die Forschungsfrage auf. */
+  onShowQuestion?: (questionId: string) => void;
 }) {
   const { daten, aendere } = useBearbeitung();
   const [bearbeiten, setBearbeiten] = useState(false);
@@ -428,7 +430,13 @@ export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onSho
             <div key={question.id} className="fact">
               <span className="label">{FRAGE_STATUS[question.status]}</span>
               <span>
-                {question.question}
+                {onShowQuestion ? (
+                  <button className="linklike" onClick={() => onShowQuestion(question.id)}>
+                    {question.question}
+                  </button>
+                ) : (
+                  question.question
+                )}
                 <br />
                 <span className="muted">{question.attempts.length} Suchversuch(e)</span>
               </span>

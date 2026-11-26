@@ -189,6 +189,12 @@ export function App() {
     zeigeTab('original');
   };
 
+  const [frageFokus, setFrageFokus] = useState<{ id: string; n: number } | null>(null);
+  const frageZeigen = (id: string) => {
+    setFrageFokus((bisher) => ({ id, n: (bisher?.n ?? 0) + 1 }));
+    zeigeTab('recherche');
+  };
+
   const zeigeTab = (id: Tab) => {
     history.replaceState(null, '', `#${id}`);
     setTab(id);
@@ -267,7 +273,7 @@ export function App() {
                   <Personen m={modell} selected={auswahl} onSelect={setSelected} />
                 </div>
                 <div className={tab === 'recherche' ? 'fuellt' : 'verborgen'}>
-                  <Recherche m={modell} selected={auswahl} onSelect={setSelected} />
+                  <Recherche m={modell} selected={auswahl} onSelect={setSelected} fokus={frageFokus} />
                 </div>
                 <div className={tab === 'original' ? undefined : 'verborgen'}>
                   <Original m={modell} selected={auswahl} onSelect={setSelected} fokus={originalFokus} />
@@ -283,6 +289,7 @@ export function App() {
               onClose={() => setSelected(null)}
               onShowInTree={tab === 'stammbaum' ? undefined : imBaumZeigen}
               onShowInOriginal={tab === 'original' ? undefined : imOriginalZeigen}
+              onShowQuestion={frageZeigen}
             />
           ) : null}
         </div>

@@ -1,22 +1,14 @@
 // Tab „Recherche": gestellte Forschungsfragen und Lücken im Datenbestand als Vorschläge, nach Stufen geordnet.
 // „Vormerken" macht aus einer Lücke eine Forschungsfrage, die Claude in einer Recherche-Sitzung bearbeitet.
+// Ein Klick auf eine Frage klappt ihre Details auf (Status, Suchversuche); rechts bleibt Platz für den Steckbrief.
 
-import { useMemo, useState } from 'react';
-import type { ResearchQuestion } from '../../domain/schema.ts';
+import { useEffect, useMemo, useState } from 'react';
 import { frageAnlegen } from '../bearbeiten/aenderungen.ts';
 import { useBearbeitung } from '../bearbeiten/Kontext.tsx';
 import type { Modell } from '../modell.ts';
 import { FrageDialog } from './FrageDialog.tsx';
+import { FrageEintrag, PersonenZeile as Personen, STATUS_REIHENFOLGE } from './FrageEintrag.tsx';
 import { findeLuecken, STUFEN, type Luecke, type LueckenArt } from './luecken.ts';
-
-export const FRAGE_STATUS: Record<ResearchQuestion['status'], string> = {
-  queued: 'vorgemerkt',
-  'in-progress': 'in Arbeit',
-  open: 'offen',
-  unsuccessful: 'erfolglos',
-  answered: 'beantwortet',
-};
-const STATUS_REIHENFOLGE = Object.keys(FRAGE_STATUS) as ResearchQuestion['status'][];
 
 const ARTEN: { id: LueckenArt | 'alle'; label: string }[] = [
   { id: 'alle', label: 'Alle' },
@@ -27,32 +19,17 @@ const ARTEN: { id: LueckenArt | 'alle'; label: string }[] = [
   { id: 'heirat', label: 'Heirat' },
 ];
 
-function Personen({ m, ids, onSelect }: { m: Modell; ids: string[]; onSelect: (id: string) => void }) {
-  return (
-    <span className="muted klein">
-      {ids.map((id, i) => {
-        const s = m.kurz(id);
-        const zusatz = [s.years, s.kekule.length ? `Ahnennr. ${s.kekule.join(', ')}` : '', s.generationLabel ? `Gen. ${s.generationLabel}` : '']
-          .filter(Boolean)
-          .join(' · ');
-        return (
-          <span key={id}>
-            {i > 0 ? ' und ' : ''}
-            <button className="linklike" onClick={() => onSelect(id)}>
-              {s.name}
-            </button>
-            {zusatz ? ` (${zusatz})` : ''}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-export function Recherche({ m, selected, onSelect }: { m: Modell; selected: string | null; onSelect: (id: string) => void }) {
+export function Recherche({ m, selected, onSelect, fokus }: {
+  m: Modell;
+  selected: string | null;
+  onSelect: (id: string) => void;
+  /** Frage, die aufgeklappt und angesprungen werden soll (aus dem Steckbrief). */
+  fokus?: { id: string; n: number } | null;
+}) {
   const { aendere } = useBearbeitung();
   const [art, setArt] = useState<LueckenArt | 'alle'>('alle');
   const [dialog, setDialog] = useState(false);
+  const [aufgeklappt, setAufgeklappt] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const luecken = useMemo(() => findeLuecken(m), [m]);
   const gefiltert = art === 'alle' ? luecken : luecken.filter((luecke) => luecke.art === art);
@@ -60,10 +37,16 @@ export function Recherche({ m, selected, onSelect }: { m: Modell; selected: stri
     (a, b) => STATUS_REIHENFOLGE.indexOf(a.status) - STATUS_REIHENFOLGE.indexOf(b.status) || a.createdAt.localeCompare(b.createdAt),
   );
 
+  useEffect(() => {
+    if (!fokus) return;
+    setAufgeklappt(fokus.id);
+    requestAnimationFrame(() => document.getElementById(`frage-${fokus.id}`)?.scrollIntoView({ block: 'center' }));
+  }, [fokus?.n]);
+
   const vormerken = async (luecke: Luecke) =>
     setFehler(
       await aendere(`Frage ${luecke.geschuetzt ? 'angelegt' : 'vorgemerkt'}: ${luecke.frage}`, (d) =>
-        frageAnlegen(d, { question: luecke.frage, personIds: luecke.personIds, gapId: luecke.id, status: luecke.geschuetzt ? 'open' : 'queued' }).daten,
+        frageAnlegen(d, { question: luecke.frage, personIds: luecke.personIds, gapId: luecke.id }).daten,
       ),
     );
   const gewaehlt = (ids: string[]) => (selected && ids.includes(selected) ? 'gewaehlt' : undefined);
@@ -79,7 +62,7 @@ export function Recherche({ m, selected, onSelect }: { m: Modell; selected: stri
         </div>
         <p className="muted">
           Vorgemerkte Fragen bearbeitet Claude in einer Recherche-Sitzung. Was Claude findet, erscheint als Vorschlag, den du bestätigst.
-          Fragen zu geschützten Personen (🔒) bleiben offen bei dir.
+          Fragen zu geschützten Personen (🔒) bleiben offen bei dir. Ein Klick auf eine Frage zeigt Status und Suchversuche.
         </p>
         {fehler ? (
           <p className="dialog-fehler" role="alert">
@@ -91,14 +74,15 @@ export function Recherche({ m, selected, onSelect }: { m: Modell; selected: stri
         ) : (
           <ul className="recherche-liste">
             {fragen.map((frage) => (
-              <li key={frage.id} className={gewaehlt(frage.personIds)}>
-                <span className={`badge status-${frage.status}`}>{FRAGE_STATUS[frage.status]}</span>
-                <div>
-                  <div>{frage.question}</div>
-                  <Personen m={m} ids={frage.personIds} onSelect={onSelect} />
-                  {frage.attempts.length > 0 ? <div className="muted klein">{frage.attempts.length} Suchversuch(e)</div> : null}
-                </div>
-              </li>
+              <FrageEintrag
+                key={frage.id}
+                m={m}
+                frage={frage}
+                aufgeklappt={aufgeklappt === frage.id}
+                onToggle={() => setAufgeklappt((bisher) => (bisher === frage.id ? null : frage.id))}
+                onSelect={onSelect}
+                gewaehlt={!!gewaehlt(frage.personIds)}
+              />
             ))}
           </ul>
         )}

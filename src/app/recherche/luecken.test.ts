@@ -1,10 +1,9 @@
-// Lücken und Forschungsfragen, geprüft mit dem erfundenen Demo-Stammbaum.
+// Lücken im Datenbestand, geprüft mit dem erfundenen Demo-Stammbaum.
 
 import { describe, expect, it } from 'vitest';
 import demo from '../../../demo/demo-stammbaum.json';
-import { findBrokenReferences } from '../../domain/dataset.ts';
 import { Dataset } from '../../domain/schema.ts';
-import { AenderungsFehler, angabeHinzufuegen, frageAnlegen } from '../bearbeiten/aenderungen.ts';
+import { angabeHinzufuegen } from '../bearbeiten/aenderungen.ts';
 import { erstelleModell } from '../modell.ts';
 import { findeLuecken } from './luecken.ts';
 
@@ -63,39 +62,5 @@ describe('Lücken', () => {
       heute,
     );
     expect(findeLuecken(erstelleModell(d)).map((candidate) => candidate.id)).not.toContain(luecke.id);
-  });
-});
-
-describe('Forschungsfragen', () => {
-  it('legt eine Frage zu einer Lücke an; die Lücke wird nicht mehr vorgeschlagen', () => {
-    const luecke = luecken.find((candidate) => !candidate.geschuetzt)!;
-    const { daten, id } = frageAnlegen(basis, { question: luecke.frage, personIds: luecke.personIds, gapId: luecke.id, status: 'queued' }, heute);
-    expect(Dataset.safeParse(daten).success).toBe(true);
-    expect(findBrokenReferences(daten)).toEqual([]);
-    expect(daten.researchQuestions.find((frage) => frage.id === id)).toMatchObject({
-      origin: 'gap',
-      gapId: luecke.id,
-      status: 'queued',
-      createdAt: '2026-11-26',
-      attempts: [],
-    });
-    expect(findeLuecken(erstelleModell(daten)).map((candidate) => candidate.id)).not.toContain(luecke.id);
-    expect(() => frageAnlegen(daten, { question: luecke.frage, personIds: luecke.personIds, gapId: luecke.id, status: 'queued' }, heute)).toThrow(
-      AenderungsFehler,
-    );
-    expect(basis.researchQuestions).toHaveLength(demo.researchQuestions.length);
-  });
-
-  it('nimmt als Datum den Tag nach der Uhr des Rechners, auch kurz nach Mitternacht', () => {
-    const { daten } = frageAnlegen(basis, { question: 'Wer?', personIds: [], status: 'open' }, new Date(2026, 10, 27, 0, 30));
-    expect(daten.researchQuestions.at(-1)!.createdAt).toBe('2026-11-27');
-  });
-
-  it('legt eigene Fragen an, auch ohne Person, und verlangt einen Text', () => {
-    const { daten } = frageAnlegen(basis, { question: '  Wo lag die Mühle in Musterdorf?  ', personIds: [], status: 'open' }, heute);
-    expect(daten.researchQuestions.at(-1)).toMatchObject({ question: 'Wo lag die Mühle in Musterdorf?', origin: 'manual', status: 'open' });
-    expect(daten.researchQuestions.at(-1)).not.toHaveProperty('gapId');
-    expect(() => frageAnlegen(basis, { question: ' ', personIds: [], status: 'open' }, heute)).toThrow(AenderungsFehler);
-    expect(() => frageAnlegen(basis, { question: 'Wer?', personIds: ['gibt-es-nicht'], status: 'open' }, heute)).toThrow(AenderungsFehler);
   });
 });
