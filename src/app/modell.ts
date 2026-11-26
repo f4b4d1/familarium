@@ -71,6 +71,7 @@ export interface Modell {
   partnershipsSorted(personId: string): Partnership[];
   childrenOf(partnership: Partnership): Kind[];
   parentsOf(personId: string): { father?: string; mother?: string; partnership?: Partnership };
+  /** Alle Personen außer verworfenen Vorschlägen, nach Namen sortiert. */
   allePersonen(): Kurzinfo[];
   /** Ob die Person im Stammbaum vorkommt (als Nachkomme, als Partner eines Nachkommen oder als Vorfahr des Stammvaters). */
   imBaum(id: string): boolean;
@@ -241,7 +242,7 @@ export function erstelleModell(dataset: Dataset): Modell {
       descendants.has(id) ||
       (generations.get(id) ?? 1) < 1 ||
       index.partnershipsOf(id).some((partnership) => partnership.partners.some((partner) => !!partner && descendants.has(partner))),
-    allePersonen: () => dataset.persons.map((person) => kurz(person.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+    allePersonen: () => dataset.persons.filter((person) => person.status !== 'rejected').map((person) => kurz(person.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')),
   };
   return modell;
 }

@@ -38,10 +38,10 @@ export function findeLuecken(m: Modell): Luecke[] {
   const vorgemerkt = new Set(dataset.researchQuestions.map((question) => question.gapId).filter(Boolean));
   const luecken: (Luecke & { rang: number[] })[] = [];
 
-  /** Personen, deren Lücken zählen: im Stammbaum, mit eigenem Kästchen, nicht verworfen. */
+  /** Personen, deren Lücken zählen: im Stammbaum, mit eigenem Kästchen, bestätigt (keine Vorschläge). */
   const zaehlt = (id: string) => {
     const person = index.person(id);
-    return !!person && !person.mentioned && person.status !== 'rejected' && (m.imBaum(id) || m.kekule.has(id));
+    return !!person && !person.mentioned && person.status === 'accepted' && (m.imBaum(id) || m.kekule.has(id));
   };
   const stufeVon = (id: string): Stufe => ((m.generations.get(id) ?? 1) < 1 ? 4 : m.kekule.has(id) ? 1 : 2);
   /** Sortierung innerhalb einer Stufe: Ahnen nach Ahnennummer, sonst nach Generation und Geburt. */

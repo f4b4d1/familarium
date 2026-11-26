@@ -9,6 +9,8 @@ import type { Modell } from '../modell.ts';
 import { FrageDialog } from './FrageDialog.tsx';
 import { FrageEintrag, PersonenZeile as Personen, STATUS_REIHENFOLGE } from './FrageEintrag.tsx';
 import { findeLuecken, STUFEN, type Luecke, type LueckenArt } from './luecken.ts';
+import { findeVorschlaege } from './vorschlaege.ts';
+import { VorschlagListe } from './VorschlagListe.tsx';
 
 const ARTEN: { id: LueckenArt | 'alle'; label: string }[] = [
   { id: 'alle', label: 'Alle' },
@@ -37,10 +39,14 @@ export function Recherche({ m, selected, onSelect, fokus }: {
     (a, b) => STATUS_REIHENFOLGE.indexOf(a.status) - STATUS_REIHENFOLGE.indexOf(b.status) || a.createdAt.localeCompare(b.createdAt),
   );
 
+  const vorschlaege = useMemo(() => findeVorschlaege(m), [m]);
+
+  const zeigeFrage = (id: string) => {
+    setAufgeklappt(id);
+    requestAnimationFrame(() => document.getElementById(`frage-${id}`)?.scrollIntoView({ block: 'center' }));
+  };
   useEffect(() => {
-    if (!fokus) return;
-    setAufgeklappt(fokus.id);
-    requestAnimationFrame(() => document.getElementById(`frage-${fokus.id}`)?.scrollIntoView({ block: 'center' }));
+    if (fokus) zeigeFrage(fokus.id);
   }, [fokus?.n]);
 
   const vormerken = async (luecke: Luecke) =>
@@ -53,6 +59,8 @@ export function Recherche({ m, selected, onSelect, fokus }: {
 
   return (
     <div className="seite breit recherche">
+      <VorschlagListe m={m} vorschlaege={vorschlaege} onSelect={onSelect} onFrage={zeigeFrage} />
+
       <section>
         <div className="recherche-kopf">
           <h2>Forschungsfragen</h2>

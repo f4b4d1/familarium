@@ -1,12 +1,13 @@
 // Eine Forschungsfrage in der Liste des Tabs Recherche. Aufgeklappt: Status, Notiz, Suchversuche und Knöpfe
-// zum Ändern, Eintragen und Löschen.
+// zum Ändern, Eintragen und Löschen; bei „erfolglos" die nächsten Schritte (Portale, Archivanfrage).
 
 import { useState } from 'react';
 import type { ResearchQuestion } from '../../domain/schema.ts';
 import { darfFrageLoeschen, frageStatusSetzen, suchversuchLoeschen } from '../bearbeiten/aenderungen.ts';
 import { useBearbeitung } from '../bearbeiten/Kontext.tsx';
 import type { Modell } from '../modell.ts';
-import { ERGEBNIS, FrageDialog, FrageLoeschenDialog, SuchversuchDialog } from './FrageDialog.tsx';
+import { ArchivDialog, ERGEBNIS, FrageDialog, FrageLoeschenDialog, SuchversuchDialog } from './FrageDialog.tsx';
+import { archivanfrage, portalLinks } from './naechsteSchritte.ts';
 
 export const FRAGE_STATUS: Record<ResearchQuestion['status'], string> = {
   queued: 'vorgemerkt',
@@ -53,7 +54,45 @@ export function PersonenZeile({ m, ids, onSelect }: { m: Modell; ids: string[]; 
   );
 }
 
-type Offen = 'aendern' | 'suchversuch' | 'loeschen' | null;
+type Offen = 'aendern' | 'suchversuch' | 'loeschen' | { archiv: string } | null;
+
+/** Nach erfolgloser Suche: Portale und Archivanfrage je Person; für geschützte Personen nur ein Hinweis. */
+function NaechsteSchritte({ m, frage, onArchiv }: { m: Modell; frage: ResearchQuestion; onArchiv: (personId: string) => void }) {
+  if (frage.personIds.length === 0) return null;
+  return (
+    <div className="naechste-schritte">
+      <h4>Nächste Schritte</h4>
+      {frage.personIds.map((id) => {
+        const s = m.kurz(id);
+        if (s.protected) {
+          return (
+            <p key={id} className="muted klein">
+              🔒 {s.name} ist geschützt: keine Portale und keine Anfragen an Archive. Frag am besten in der Familie nach.
+            </p>
+          );
+        }
+        return (
+          <div key={id}>
+            {frage.personIds.length > 1 ? <div className="feld-label">{s.name}</div> : null}
+            <ul className="portale">
+              {portalLinks(m, id).map((link) => (
+                <li key={link.name}>
+                  <a href={link.url} target="_blank" rel="noreferrer noopener">
+                    {link.name}
+                  </a>{' '}
+                  <span className="muted klein">– {link.hinweis}</span>
+                </li>
+              ))}
+            </ul>
+            <button className="tool wide" onClick={() => onArchiv(id)}>
+              Entwurf für Archivanfrage
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function FrageEintrag({ m, frage, aufgeklappt, onToggle, onSelect, gewaehlt }: {
   m: Modell;
@@ -154,6 +193,8 @@ export function FrageEintrag({ m, frage, aufgeklappt, onToggle, onSelect, gewaeh
             </table>
           )}
 
+          {frage.status === 'unsuccessful' ? <NaechsteSchritte m={m} frage={frage} onArchiv={(id) => setOffen({ archiv: id })} /> : null}
+
           {fehler ? (
             <p className="dialog-fehler klein" role="alert">
               {fehler}
@@ -180,6 +221,9 @@ export function FrageEintrag({ m, frage, aufgeklappt, onToggle, onSelect, gewaeh
       {offen === 'aendern' ? <FrageDialog m={m} frage={frage} onClose={() => setOffen(null)} /> : null}
       {offen === 'suchversuch' ? <SuchversuchDialog frage={frage} onClose={() => setOffen(null)} /> : null}
       {offen === 'loeschen' ? <FrageLoeschenDialog frage={frage} onClose={() => setOffen(null)} /> : null}
+      {offen && typeof offen === 'object' && archivanfrage(m, frage, offen.archiv) ? (
+        <ArchivDialog anfrage={archivanfrage(m, frage, offen.archiv)!} wer={m.kurz(offen.archiv).name} onClose={() => setOffen(null)} />
+      ) : null}
     </li>
   );
 }

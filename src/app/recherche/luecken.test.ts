@@ -21,7 +21,7 @@ describe('Lücken', () => {
   it('sortiert nach Stufe: erst die Ahnenlinie, zuletzt vor dem Stammvater', () => {
     const stufen = luecken.map((luecke) => luecke.stufe);
     expect(stufen).toEqual([...stufen].sort((a, b) => a - b));
-    expect(new Set(stufen)).toEqual(new Set([1, 2, 4]));
+    expect(new Set(stufen)).toEqual(new Set([1, 2]));
   });
 
   it('zählt zur Ahnenlinie nur Lücken, an denen ein Ahne beteiligt ist', () => {
@@ -33,11 +33,17 @@ describe('Lücken', () => {
     }
   });
 
-  it('fragt nach den Eltern des Stammvaters erst in Stufe 4', () => {
+  it('fragt nach den Eltern des Stammvaters erst in Stufe 4, solange kein Vorschlag offen ist', () => {
     const stammvater = m.lineage.progenitorId;
-    const luecke = luecken.find((candidate) => candidate.id === `eltern:${stammvater}`);
-    if (luecke) expect(luecke.stufe).toBe(4);
-    expect(luecken.filter((candidate) => candidate.stufe === 4).every((candidate) => candidate.personIds.every((id) => id === stammvater || (m.generations.get(id) ?? 1) < 1))).toBe(true);
+    // Im Demo-Stammbaum ist ein Vater vorgeschlagen; solange darüber nicht entschieden ist, fehlt nichts.
+    expect(luecken.map((luecke) => luecke.id)).not.toContain(`eltern:${stammvater}`);
+    const verworfen = structuredClone(basis);
+    for (const pa of verworfen.partnerships) {
+      for (const kind of pa.children) if (kind.childId === stammvater && kind.status === 'suggested') kind.status = 'rejected';
+    }
+    const ohne = findeLuecken(erstelleModell(verworfen));
+    expect(ohne.find((luecke) => luecke.id === `eltern:${stammvater}`)?.stufe).toBe(4);
+    expect(ohne.at(-1)!.stufe).toBe(4);
   });
 
   it('nennt bei geschützten Personen keinen fehlenden Tod und kennzeichnet ihre Lücken', () => {

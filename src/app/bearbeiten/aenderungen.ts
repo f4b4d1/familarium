@@ -598,3 +598,28 @@ export function suchversuchLoeschen(alt: Dataset, frageId: string, versuchId: st
   f.attempts = f.attempts.filter((versuch) => versuch.id !== versuchId);
   return d;
 }
+
+/**
+ * Vorschlag aus der Recherche übernehmen (`accepted`) oder verwerfen (`rejected`): die genannten Angaben und,
+ * falls angegeben, die vorgeschlagene Person selbst. Verworfenes bleibt gespeichert, damit es nicht erneut
+ * vorgeschlagen wird.
+ */
+export function vorschlagEntscheiden(
+  alt: Dataset,
+  vorschlag: { personId?: string; claimIds: readonly string[] },
+  entscheidung: 'accepted' | 'rejected',
+): Dataset {
+  const d = klon(alt);
+  for (const claimId of vorschlag.claimIds) {
+    const fund = findeAngabe(d, claimId);
+    if (fund.angabe.status !== 'suggested') throw new AenderungsFehler('Über diesen Vorschlag wurde schon entschieden.');
+    fund.angabe.status = entscheidung;
+    if (entscheidung === 'rejected') delete fund.angabe.preferred;
+  }
+  if (vorschlag.personId) {
+    const p = person(d, vorschlag.personId);
+    if (p.status !== 'suggested') throw new AenderungsFehler('Über diese Person wurde schon entschieden.');
+    p.status = entscheidung;
+  }
+  return d;
+}

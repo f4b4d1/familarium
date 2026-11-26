@@ -9,6 +9,7 @@ import { Feld } from '../bearbeiten/Formulare.tsx';
 import { useBearbeitung } from '../bearbeiten/Kontext.tsx';
 import type { Modell } from '../modell.ts';
 import { PersonSuche } from '../PersonSuche.tsx';
+import type { Archivanfrage } from './naechsteSchritte.ts';
 
 export const ERGEBNIS: Record<SearchAttempt['result'], string> = { found: 'gefunden', nothing: 'nichts gefunden', unclear: 'unklar' };
 
@@ -129,6 +130,28 @@ export function FrageLoeschenDialog({ frage, onClose }: { frage: ResearchQuestio
         „{frage.question}“ mit {frage.attempts.length} Suchversuch(en) löschen? Das lässt sich direkt danach mit „Rückgängig“ zurücknehmen.
       </p>
       {frage.gapId ? <p className="muted klein">Die Lücke erscheint danach wieder unter „Lücken“.</p> : null}
+    </Dialog>
+  );
+}
+
+export function ArchivDialog({ anfrage, wer, onClose }: { anfrage: Archivanfrage; wer: string; onClose: () => void }) {
+  const [text, setText] = useState(anfrage.text);
+  const kopieren = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return null;
+    } catch {
+      return 'Kopieren ging nicht. Bitte den Text markieren (Strg+A) und mit Strg+C kopieren.';
+    }
+  };
+  return (
+    <Dialog titel={`Archivanfrage – ${wer}`} onClose={onClose} onSubmit={kopieren} submitLabel="Text kopieren">
+      <p className="feld-hinweis">
+        <strong>Wohin?</strong> {anfrage.empfaenger} Die Anschrift findest du über eine Suche nach Ort und Amt.
+      </p>
+      <Feld label="Entwurf" hinweis="Vor dem Absenden anpassen: Name und Anschrift einsetzen. Die App verschickt nichts.">
+        <textarea className="anfrage-text" rows={18} value={text} onChange={(event) => setText(event.target.value)} />
+      </Feld>
     </Dialog>
   );
 }

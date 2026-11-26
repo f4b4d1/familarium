@@ -10,6 +10,7 @@ import { erstelleModell } from './modell.ts';
 import { Original } from './original/Original.tsx';
 import { Personen } from './personen/Personen.tsx';
 import { Recherche } from './recherche/Recherche.tsx';
+import { findeVorschlaege } from './recherche/vorschlaege.ts';
 import { Gesamtplan } from './stammbaum/Gesamtplan.tsx';
 import { Steckbrief } from './Steckbrief.tsx';
 
@@ -172,6 +173,7 @@ export function App() {
   };
 
   const modell = useMemo(() => (geladen ? erstelleModell(geladen.daten) : null), [geladen]);
+  const offeneVorschlaege = useMemo(() => (modell ? findeVorschlaege(modell).length : 0), [modell]);
   // Eine ausgewählte Person, die es nach dem Neuladen nicht mehr gibt, abwählen.
   const auswahl = selected && modell?.index.person(selected) ? selected : null;
 
@@ -215,6 +217,11 @@ export function App() {
             {TABS.map((eintrag) => (
               <button key={eintrag.id} aria-current={tab === eintrag.id ? 'page' : undefined} onClick={() => zeigeTab(eintrag.id)}>
                 {eintrag.label}
+                {eintrag.id === 'recherche' && offeneVorschlaege > 0 ? (
+                  <span className="tab-zahl" title="Vorschläge zu bestätigen">
+                    {offeneVorschlaege}
+                  </span>
+                ) : null}
               </button>
             ))}
           </nav>
