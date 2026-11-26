@@ -143,7 +143,13 @@ function Legende() {
   );
 }
 
-export function Gesamtplan({ m, selected, onSelect }: { m: Modell; selected: string | null; onSelect: (id: string) => void }) {
+export function Gesamtplan({ m, selected, onSelect, fokus }: {
+  m: Modell;
+  selected: string | null;
+  onSelect: (id: string) => void;
+  /** Auftrag von außen, eine Person zu zeigen (z. B. „Im Stammbaum zeigen" im Steckbrief). */
+  fokus?: { id: string; n: number } | null;
+}) {
   // ?ansicht=alles startet ganz ausgeklappt (z. B. für Links aus Claude-Sitzungen).
   const [collapsed, setCollapsed] = useState<Set<string>>(() =>
     new URLSearchParams(location.search).get('ansicht') === 'alles' ? new Set() : collapsedExceptOwnLine(m),
@@ -202,6 +208,10 @@ export function Gesamtplan({ m, selected, onSelect }: { m: Modell; selected: str
     if (selected && selected !== selectedInTree.current) show(selected);
     selectedInTree.current = selected;
   }, [selected]);
+
+  useEffect(() => {
+    if (fokus) show(fokus.id);
+  }, [fokus?.n]);
 
   const selectInTree = (id: string) => {
     selectedInTree.current = id;

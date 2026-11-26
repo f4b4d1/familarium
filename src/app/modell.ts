@@ -32,6 +32,10 @@ export interface Kurzinfo {
   generation?: number;
   generationLabel?: string;
   kekule: number[];
+  /** Blutlinie: Nachkomme des Stammvaters oder einer seiner Vorfahren (sonst eingeheiratet oder nur erwähnt). */
+  blood: boolean;
+  /** Alle Namensformen und Orte, für die Suche aufbereitet (klein, ohne Umlaute). */
+  searchText: string;
   protected: boolean;
   mentioned: boolean;
   suggested: boolean;
@@ -68,6 +72,8 @@ export interface Modell {
   childrenOf(partnership: Partnership): Kind[];
   parentsOf(personId: string): { father?: string; mother?: string; partnership?: Partnership };
   allePersonen(): Kurzinfo[];
+  /** Ob die Person im Stammbaum vorkommt (als Nachkomme, als Partner eines Nachkommen oder als Vorfahr des Stammvaters). */
+  imBaum(id: string): boolean;
 }
 
 export function erstelleModell(dataset: Dataset): Modell {
@@ -98,7 +104,7 @@ export function erstelleModell(dataset: Dataset): Modell {
   const claimText = (claim: EventClaim | undefined): string | undefined => {
     if (!claim) return undefined;
     const parts = [claim.date ? formatFuzzyDate(claim.date) : undefined, placeName(claim.placeId)].filter(Boolean);
-    return parts.length > 0 ? parts.join(' in ') : claim.verbatim ? 'Datum unbekannt' : undefined;
+    return parts.length > 0 ? parts.join(' in ') : claim.verbatim ? '?' : undefined;
   };
 
   const cache = new Map<string, Kurzinfo>();
@@ -130,6 +136,15 @@ export function erstelleModell(dataset: Dataset): Modell {
       generation,
       generationLabel: generation === undefined ? undefined : formatGeneration(generation),
       kekule: kekule.get(id) ?? [],
+      blood: descendants.has(id) || (generation !== undefined && generation < 1),
+      searchText: normalizeSearch(
+        [
+          ...person.names.flatMap((n) => [n.given, n.surname, n.callName]),
+          ...person.events.flatMap((event) => event.claims.map((claim) => placeName(claim.placeId))),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      ),
       protected: protectionOf(index, id).protected,
       mentioned: person.mentioned,
       suggested: person.status === 'suggested',
@@ -196,9 +211,22 @@ export function erstelleModell(dataset: Dataset): Modell {
         partnership: link.partnership,
       };
     },
+    imBaum: (id) =>
+      descendants.has(id) ||
+      (generations.get(id) ?? 1) < 1 ||
+      index.partnershipsOf(id).some((partnership) => partnership.partners.some((partner) => !!partner && descendants.has(partner))),
     allePersonen: () => dataset.persons.map((person) => kurz(person.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')),
   };
   return modell;
+}
+
+/** Für die Suche: klein, ohne Akzente und Umlaut-Punkte, ß als ss („Lüders" findet man mit „luders"). */
+export function normalizeSearch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/ß/g, 'ss');
 }
 
 /** Nur das Jahr eines unscharfen Datums, mit „um", „vor", „nach". */

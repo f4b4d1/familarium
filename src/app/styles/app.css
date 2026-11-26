@@ -98,3 +98,123 @@
 .seite .segmented {
   justify-self: start;
 }
+
+/* ── Tab Personen ─────────────────────────────────────────────────────────── */
+
+.fuellt {
+  height: 100%;
+}
+
+.seite.breit {
+  max-width: 1200px;
+  padding-top: 0;
+}
+
+.personen-werkzeuge {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 16px 0 12px;
+  background: var(--bg);
+}
+
+.personen-werkzeuge input[type='search'] {
+  flex: 1 1 260px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.personen-werkzeuge select {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.anzahl {
+  margin-left: auto;
+}
+
+.personen-tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.personen-tabelle th {
+  position: sticky;
+  top: 66px;
+  background: var(--surface-2);
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.personen-tabelle td {
+  padding: 7px 10px;
+  border-bottom: 1px dashed var(--line);
+  vertical-align: top;
+}
+
+.personen-tabelle tbody tr {
+  cursor: pointer;
+}
+
+.personen-tabelle tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.personen-tabelle tbody tr.gewaehlt {
+  background: var(--accent-soft);
+}
+
+.personen-tabelle .schmal {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.personen-tabelle .name.blut {
+  font-weight: 600;
+  border-left: 4px solid var(--accent);
+  padding-left: 6px;
+}
+
+.personen-tabelle .name:not(.blut) {
+  padding-left: 10px;
+}
+
+.personen-tabelle .klein {
+  font-size: 0.85rem;
+  padding-left: 10px;
+}
+
+.personen-tabelle .hinweise .badge {
+  margin: 0 4px 4px 0;
+  display: inline-block;
+}
+
+.sortieren {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.leer {
+  padding: 20px 0;
+}
+
+.im-baum {
+  margin-top: 12px;
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { holeStatus, holeVersion, ladeStammbaum, type Geladen, type Status } from './api.ts';
 import { Einstellungen, useDarstellung } from './Einstellungen.tsx';
 import { erstelleModell } from './modell.ts';
+import { Personen } from './personen/Personen.tsx';
 import { Gesamtplan } from './stammbaum/Gesamtplan.tsx';
 import { Steckbrief } from './Steckbrief.tsx';
 
@@ -102,6 +103,14 @@ export function App() {
   // Eine ausgewählte Person, die es nach dem Neuladen nicht mehr gibt, abwählen.
   const auswahl = selected && modell?.index.person(selected) ? selected : null;
 
+  // „Im Stammbaum zeigen": Zähler, damit auch dieselbe Person erneut angesprungen wird.
+  const [baumFokus, setBaumFokus] = useState<{ id: string; n: number } | null>(null);
+  const imBaumZeigen = (id: string) => {
+    setSelected(id);
+    setBaumFokus((bisher) => ({ id, n: (bisher?.n ?? 0) + 1 }));
+    zeigeTab('stammbaum');
+  };
+
   const zeigeTab = (id: Tab) => {
     history.replaceState(null, '', `#${id}`);
     setTab(id);
@@ -152,20 +161,32 @@ export function App() {
             />
           ) : !modell ? (
             <Platzhalter titel="Einen Moment …" text="Der Stammbaum wird geladen." />
-          ) : tab === 'stammbaum' ? null : tab === 'einstellungen' ? (
+          ) : tab === 'stammbaum' || tab === 'personen' ? null : tab === 'einstellungen' ? (
             <Einstellungen darstellung={darstellung} status={status} />
           ) : (
             <Platzhalter titel={TABS.find((eintrag) => eintrag.id === tab)!.label} text="Dieser Bereich wird als Nächstes gebaut." />
           )}
-          {/* Der Stammbaum bleibt eingehängt, damit Ausschnitt und eingeklappte Äste beim Tab-Wechsel erhalten bleiben. */}
+          {/* Stammbaum und Personenliste bleiben eingehängt, damit Ausschnitt, eingeklappte Äste, Suche und
+              Filter beim Tab-Wechsel erhalten bleiben. */}
           {modell && !ladefehler ? (
-            <div className={tab === 'stammbaum' ? undefined : 'verborgen'}>
-              <Gesamtplan m={modell} selected={auswahl} onSelect={setSelected} />
-            </div>
+            <>
+              <div className={tab === 'stammbaum' ? undefined : 'verborgen'}>
+                <Gesamtplan m={modell} selected={auswahl} onSelect={setSelected} fokus={baumFokus} />
+              </div>
+              <div className={tab === 'personen' ? 'fuellt' : 'verborgen'}>
+                <Personen m={modell} selected={auswahl} onSelect={setSelected} />
+              </div>
+            </>
           ) : null}
         </main>
         {modell && auswahl && tab !== 'einstellungen' ? (
-          <Steckbrief m={modell} personId={auswahl} onSelect={setSelected} onClose={() => setSelected(null)} />
+          <Steckbrief
+            m={modell}
+            personId={auswahl}
+            onSelect={setSelected}
+            onClose={() => setSelected(null)}
+            onShowInTree={tab === 'stammbaum' ? undefined : imBaumZeigen}
+          />
         ) : null}
       </div>
     </div>
