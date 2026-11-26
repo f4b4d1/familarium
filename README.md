@@ -4,7 +4,7 @@
 
 Eine lokale Web-App zur Ahnenforschung: Stammbaum ansehen, Angaben mit Quellen belegen, Lücken recherchieren. Sie läuft nur auf dem eigenen Rechner.
 
-> **Status:** im Aufbau. Bisher steht der Datenschutz-Wächter.
+> **Status:** im Aufbau (App Version 1). Stammbaum und Steckbrief laufen, weitere Bereiche folgen.
 
 ## Datenschutz zuerst
 
@@ -31,6 +31,20 @@ Für Commits eine anonyme GitHub-Adresse verwenden, die nur für dieses Repo gil
 ```sh
 git config user.email "<id>+<benutzername>@users.noreply.github.com"
 ```
+
+## Starten
+
+Doppelklick auf `Familarium starten.cmd` oder:
+
+```sh
+npm start          # baut die Oberfläche und startet den Server auf http://127.0.0.1:4800
+```
+
+Die App liest und schreibt `private/daten/stammbaum.json`. Sie speichert nur, wenn die Datei seit dem Laden unverändert ist, und legt vor jedem Speichern eine Sicherungskopie in `private/sicherungen/` an (die letzten 50 und eine pro Tag).
+
+Bilder für die App (verkleinertes Wappen) erzeugt `npm run medien`.
+
+Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit Neuladen auf http://127.0.0.1:5173).
 
 ## Dokumentation
 

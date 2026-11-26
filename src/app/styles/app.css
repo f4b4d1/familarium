@@ -1,0 +1,100 @@
+/* Ergänzungen der App gegenüber den Entwürfen: Tabs, Hinweise, Seiten ohne Baum. */
+
+.wappen {
+  height: 44px;
+  width: auto;
+  border-radius: 4px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tabs button {
+  border: 1px solid transparent;
+  background: none;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1.02rem;
+}
+
+.tabs button:hover {
+  background: var(--surface-2);
+}
+
+.tabs button[aria-current='page'] {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+}
+
+.app > .workspace {
+  flex: 1;
+}
+
+.hinweis {
+  padding: 8px 18px;
+  background: var(--highlight-soft);
+  border-bottom: 1px solid var(--warn);
+}
+
+.hinweis.leise {
+  background: var(--accent-soft);
+  border-bottom-color: var(--accent);
+}
+
+.hinweis:empty {
+  display: none;
+}
+
+.platzhalter,
+.seite {
+  max-width: 760px;
+  margin: 40px auto;
+  padding: 0 24px;
+}
+
+.seite {
+  height: 100%;
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 32px 24px 60px;
+}
+
+.seite section {
+  margin-bottom: 32px;
+}
+
+.seite h2 {
+  margin-bottom: 12px;
+}
+
+.seite .fact {
+  grid-template-columns: 180px 1fr;
+  align-items: center;
+}
+
+.wortlaut {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--line);
+  border-radius: 4px;
+  font-family: var(--heading-font);
+  font-style: italic;
+}
+
+.verborgen {
+  display: none;
+}
+
+.seite .segmented {
+  justify-self: start;
+}

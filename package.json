@@ -6,6 +6,10 @@
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
+    "start": "vite build --logLevel warn && node server/main.ts",
+    "server": "node server/main.ts --ohne-browser --ohne-oberflaeche",
+    "dev": "vite",
+    "medien": ".venv\\Scripts\\python -I scripts/medien_vorbereiten.py",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
     "demo:build": "node demo/build-demo.ts",
@@ -27,6 +31,8 @@
     "@fontsource/source-sans-3": "^5.3.1",
     "@fontsource/source-serif-4": "^5.3.1",
     "@fontsource/unifrakturmaguntia": "^5.3.0",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.22",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

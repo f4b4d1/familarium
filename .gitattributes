@@ -2,3 +2,6 @@
 
 # Git-Hooks laufen in einer sh-Shell und brauchen LF-Zeilenenden
 .githooks/* text eol=lf
+
+# Windows-Startdateien brauchen CRLF
+*.cmd text eol=crlf

@@ -1,0 +1,224 @@
+// Anzeige-Modell der App: bereitet einen Datenbestand für Stammbaum, Listen und Steckbrief auf.
+// Wird bei jeder Änderung des Datenbestands neu erzeugt (in App.tsx per useMemo).
+
+import {
+  acceptedEventClaims,
+  birthSurname,
+  displayName,
+  formatName,
+  indexDataset,
+  preferredClaim,
+  preferredEventClaim,
+  type DatasetIndex,
+} from '../domain/dataset.ts';
+import { formatFuzzyDate, sortKey } from '../domain/dates.ts';
+import { computeGenerations, formatGeneration } from '../domain/generations.ts';
+import { computeKekuleNumbers } from '../domain/kekule.ts';
+import { protectionOf } from '../domain/protection.ts';
+import type { Dataset, EventClaim, Lineage, Partnership, Place, Source } from '../domain/schema.ts';
+
+export interface Kurzinfo {
+  id: string;
+  sex: 'm' | 'f' | 'u';
+  name: string;
+  given: string;
+  surname: string;
+  birthSurname?: string;
+  born?: string;
+  died?: string;
+  occupation?: string;
+  generation?: number;
+  generationLabel?: string;
+  kekule: number[];
+  protected: boolean;
+  mentioned: boolean;
+  suggested: boolean;
+  needsReview: boolean;
+  birthKey: number;
+}
+
+export interface Kind {
+  id: string;
+  kind: string;
+  suggested: boolean;
+}
+
+export interface Modell {
+  dataset: Dataset;
+  index: DatasetIndex;
+  lineage: Lineage;
+  probandId: string | null;
+  generations: Map<string, number>;
+  kekule: Map<string, number[]>;
+  /** Nachkommen des Stammvaters (über Kinder erreichbar), ohne Eingeheiratete. */
+  descendants: Set<string>;
+  kurz(id: string): Kurzinfo;
+  place(id?: string): Place | undefined;
+  placeName(id?: string): string | undefined;
+  source(id: string): Source | undefined;
+  claimText(claim: EventClaim | undefined): string | undefined;
+  marriageClaim(partnership: Partnership): EventClaim | undefined;
+  marriageText(partnership: Partnership): string | undefined;
+  isDivorced(partnership: Partnership): boolean;
+  partnershipsSorted(personId: string): Partnership[];
+  childrenOf(partnership: Partnership): Kind[];
+  parentsOf(personId: string): { father?: string; mother?: string; partnership?: Partnership };
+  allePersonen(): Kurzinfo[];
+}
+
+export function erstelleModell(dataset: Dataset): Modell {
+  const index = indexDataset(dataset);
+  const lineage = dataset.lineages[0];
+  if (!lineage) throw new Error('Der Datenbestand hat keinen Stamm.');
+  const generations = computeGenerations(index, lineage.id);
+  const kekule = dataset.probandId ? computeKekuleNumbers(index, dataset.probandId) : new Map<string, number[]>();
+  const places = new Map(dataset.places.map((place) => [place.id, place]));
+  const sources = new Map(dataset.sources.map((source) => [source.id, source]));
+
+  const descendants = new Set<string>([lineage.progenitorId]);
+  const queue = [lineage.progenitorId];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    for (const partnership of index.partnershipsOf(id)) {
+      for (const child of partnership.children) {
+        if (child.status !== 'rejected' && !descendants.has(child.childId)) {
+          descendants.add(child.childId);
+          queue.push(child.childId);
+        }
+      }
+    }
+  }
+
+  const placeName = (id?: string) => (id ? places.get(id)?.historicalName : undefined);
+
+  const claimText = (claim: EventClaim | undefined): string | undefined => {
+    if (!claim) return undefined;
+    const parts = [claim.date ? formatFuzzyDate(claim.date) : undefined, placeName(claim.placeId)].filter(Boolean);
+    return parts.length > 0 ? parts.join(' in ') : claim.verbatim ? 'Datum unbekannt' : undefined;
+  };
+
+  const cache = new Map<string, Kurzinfo>();
+  const kurz = (id: string): Kurzinfo => {
+    const cached = cache.get(id);
+    if (cached) return cached;
+    const person = index.person(id);
+    if (!person) throw new Error(`Unbekannte Person ${id}`);
+    const name = displayName(person);
+    const birth = preferredEventClaim(person, 'birth') ?? preferredEventClaim(person, 'baptism');
+    const death = preferredEventClaim(person, 'death') ?? preferredEventClaim(person, 'burial');
+    const occupation =
+      acceptedEventClaims(person, 'occupation')[0] ?? preferredClaim(person.events.find((e) => e.type === 'occupation')?.claims ?? []);
+    const generation = generations.get(id);
+    const allClaims = [...person.names, ...person.events.flatMap((event) => event.claims)];
+    const result: Kurzinfo = {
+      id,
+      sex: person.sex,
+      name: formatName(name),
+      given: name.given ?? 'N. N.',
+      surname: name.surname ?? '',
+      birthSurname: birthSurname(person),
+      born: claimText(birth),
+      died: death ? (claimText(death) ?? 'verstorben') : undefined,
+      occupation: occupation?.value,
+      generation,
+      generationLabel: generation === undefined ? undefined : formatGeneration(generation),
+      kekule: kekule.get(id) ?? [],
+      protected: protectionOf(index, id).protected,
+      mentioned: person.mentioned,
+      suggested: person.status === 'suggested',
+      needsReview: allClaims.some((claim) => claim.needsReview),
+      birthKey: birth?.date ? sortKey(birth.date) : Number.POSITIVE_INFINITY,
+    };
+    cache.set(id, result);
+    return result;
+  };
+
+  const marriageClaim = (partnership: Partnership) => {
+    const event = partnership.events.find((candidate) => candidate.type === 'marriage');
+    return event ? preferredClaim(event.claims) : undefined;
+  };
+
+  const modell: Modell = {
+    dataset,
+    index,
+    lineage,
+    probandId: dataset.probandId,
+    generations,
+    kekule,
+    descendants,
+    kurz,
+    place: (id) => (id ? places.get(id) : undefined),
+    placeName,
+    source: (id) => sources.get(id),
+    claimText,
+    marriageClaim,
+    /** „⚭ 3.2.1636 in Musterdorf", soweit bekannt. */
+    marriageText(partnership) {
+      const claim = marriageClaim(partnership);
+      if (!claim) return undefined;
+      const text = claimText(claim);
+      return text ? `⚭ ${text}` : '⚭';
+    },
+    isDivorced: (partnership) => partnership.events.some((event) => event.type === 'divorce'),
+    partnershipsSorted(personId) {
+      return [...index.partnershipsOf(personId)].sort((a, b) => {
+        const da = marriageClaim(a)?.date;
+        const db = marriageClaim(b)?.date;
+        return (da ? sortKey(da) : Infinity) - (db ? sortKey(db) : Infinity);
+      });
+    },
+    childrenOf(partnership) {
+      return partnership.children
+        .filter((child) => child.status !== 'rejected')
+        .map((child) => ({ id: child.childId, kind: child.kind, suggested: child.status === 'suggested' }))
+        .sort((a, b) => kurz(a.id).birthKey - kurz(b.id).birthKey);
+    },
+    parentsOf(personId) {
+      const link = index.parentLinksOf(personId)[0];
+      if (!link) return {};
+      const [a, b] = link.partnership.partners;
+      const aIsMother = (a && index.person(a)?.sex === 'f') || (b && index.person(b)?.sex === 'm');
+      return {
+        father: (aIsMother ? b : a) ?? undefined,
+        mother: (aIsMother ? a : b) ?? undefined,
+        partnership: link.partnership,
+      };
+    },
+    allePersonen: () => dataset.persons.map((person) => kurz(person.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+  };
+  return modell;
+}
+
+export const EVENT_LABEL: Record<string, string> = {
+  birth: 'Geburt',
+  baptism: 'Taufe',
+  death: 'Tod',
+  burial: 'Begräbnis',
+  occupation: 'Beruf / Amt',
+  residence: 'Wohnort',
+  emigration: 'Auswanderung',
+  military: 'Militär',
+  note: 'Notiz',
+  marriage: 'Heirat',
+  divorce: 'Scheidung',
+  engagement: 'Verlobung',
+  separation: 'Trennung',
+};
+
+export const CONFIDENCE_LABEL: Record<string, string> = {
+  proven: 'belegt',
+  probable: 'wahrscheinlich',
+  assumed: 'vermutet',
+  unknown: 'unbekannt',
+};
+
+export const KIND_LABEL: Record<string, string | undefined> = {
+  adopted: 'adoptiert',
+  step: 'Stiefkind',
+  foster: 'Pflegekind',
+};
+
+/** Römische Ordnungszahl für „I. Ehe", „II. Ehe". */
+export function ordinal(n: number): string {
+  return ['I', 'II', 'III', 'IV', 'V'][n - 1] ?? String(n);
+}

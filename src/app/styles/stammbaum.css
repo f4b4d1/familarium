@@ -1,0 +1,269 @@
+/* Gesamtplan (Entwurf A); übernommen aus prototypes/concepts.css. */
+
+/* ── Gemeinsame Werkzeuge ─────────────────────────────────────────────────── */
+
+.tool {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  min-width: 34px;
+  height: 34px;
+  cursor: pointer;
+}
+
+.tool.wide {
+  padding: 0 12px;
+}
+
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+
+
+
+
+
+
+/* ── A · Gesamtplan ───────────────────────────────────────────────────────── */
+
+.gesamtplan {
+  position: absolute;
+  inset: 0;
+}
+
+.gesamtplan .toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.gesamtplan .toolbar > * {
+  pointer-events: auto;
+}
+
+.search {
+  position: relative;
+}
+
+.search input {
+  width: 240px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.search-results {
+  position: absolute;
+  top: 38px;
+  left: 0;
+  width: 320px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+}
+
+.search-results button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.search-results button:hover {
+  background: var(--surface-2);
+}
+
+.check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+  height: 34px;
+}
+
+svg.tree {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+svg.tree:active {
+  cursor: grabbing;
+}
+
+.band {
+  fill: var(--band);
+}
+
+.band.alt {
+  fill: transparent;
+}
+
+.band-label {
+  font-family: var(--title-font);
+  font-size: 22px;
+  fill: var(--ink-soft);
+}
+
+.connector {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.connector.dashed {
+  stroke-dasharray: 6 5;
+}
+
+.connector.mine {
+  stroke: var(--highlight);
+  stroke-width: 3.5;
+}
+
+.knot {
+  fill: var(--ink-soft);
+}
+
+.knot.mine {
+  fill: var(--highlight);
+}
+
+.knot-label {
+  font-size: 11px;
+  fill: var(--ink-soft);
+}
+
+.box {
+  cursor: pointer;
+}
+
+.box path {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.box:hover path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.box.partner path {
+  fill: var(--surface-2);
+}
+
+.box.reference path,
+.box.unknown path,
+.box.ancestor path,
+.box.suggested path {
+  stroke-dasharray: 5 4;
+  fill: transparent;
+}
+
+.box.mine path {
+  stroke: var(--highlight);
+  stroke-width: 2.5;
+}
+
+.box.selected path {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+}
+
+.box-name {
+  font-weight: 600;
+  font-size: 14px;
+  fill: var(--ink);
+}
+
+.box-sub {
+  font-size: 12px;
+  fill: var(--ink-soft);
+}
+
+.box-overview {
+  font-size: 34px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.box.mine .box-overview {
+  fill: var(--highlight);
+}
+
+.box-kekule {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--accent);
+}
+
+.box-lock {
+  font-size: 11px;
+}
+
+.box-review {
+  fill: var(--warn);
+}
+
+.toggle circle {
+  fill: var(--surface);
+  stroke: var(--ink-soft);
+}
+
+.toggle text {
+  font-size: 14px;
+  fill: var(--ink);
+}
+
+.minimap {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mini {
+  fill: var(--line);
+}
+
+.mini.mine {
+  fill: var(--highlight);
+}
+
+.viewport {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
