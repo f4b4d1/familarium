@@ -4,7 +4,7 @@
 
 Eine lokale Web-App zur Ahnenforschung: Stammbaum ansehen, Angaben mit Quellen belegen, Lücken recherchieren. Sie läuft nur auf dem eigenen Rechner.
 
-> **Status:** im Aufbau (App Version 1). Stammbaum, Personen, Original und Steckbrief laufen, weitere Bereiche folgen.
+> **Status:** im Aufbau (App Version 1). Stammbaum, Personen, Original und Steckbrief mit Bearbeiten laufen; Recherche und Sicherung folgen.
 
 ## Datenschutz zuerst
 

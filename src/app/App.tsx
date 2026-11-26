@@ -1,7 +1,10 @@
-// Rahmen der App: Kopfzeile mit Wappen, Tabs, Laden der Daten und Erkennen von Änderungen außerhalb der App.
+// Rahmen der App: Kopfzeile mit Wappen, Tabs, Laden und Speichern der Daten (mit „Rückgängig"),
+// Erkennen von Änderungen außerhalb der App.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { holeStatus, holeVersion, ladeStammbaum, type Geladen, type Status } from './api.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Dataset } from '../domain/schema.ts';
+import { holeStatus, holeVersion, ladeStammbaum, SpeicherFehler, SpeicherKonflikt, speichereStammbaum, type Geladen, type Status } from './api.ts';
+import { BearbeitenKontext, type Bearbeitung } from './bearbeiten/Kontext.tsx';
 import { Einstellungen, useDarstellung } from './Einstellungen.tsx';
 import { erstelleModell } from './modell.ts';
 import { Original } from './original/Original.tsx';
@@ -20,6 +23,8 @@ type Tab = (typeof TABS)[number]['id'];
 
 /** Wie oft nachgesehen wird, ob die Datei außerhalb der App geändert wurde (z. B. von Claude). */
 const PRUEF_ABSTAND_MS = 5000;
+/** So viele Schritte lassen sich rückgängig machen (nur bis die Daten von außen neu geladen werden). */
+const RUECKGAENGIG_SCHRITTE = 20;
 
 function tabAusAdresse(): Tab {
   const name = location.hash.replace('#', '');
@@ -57,10 +62,21 @@ export function App() {
   // ?person=<Kennung> öffnet gleich den Steckbrief, z. B. für Links aus Claude-Sitzungen.
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get('person'));
   const darstellung = useDarstellung();
+  // Der zuletzt geladene oder gespeicherte Stand, sofort aktuell (auch zwischen zwei Neuzeichnungen).
+  const aktuell = useRef<Geladen | null>(null);
+  const [rueckgaengig, setRueckgaengig] = useState<{ daten: Dataset; beschreibung: string }[]>([]);
+  const [gespeichert, setGespeichert] = useState<string | null>(null);
+
+  const uebernehmen = (neu: Geladen) => {
+    aktuell.current = neu;
+    setGeladen(neu);
+  };
 
   const neuLaden = useCallback(async () => {
     try {
-      setGeladen(await ladeStammbaum());
+      const neu = await ladeStammbaum();
+      aktuell.current = neu;
+      setGeladen(neu);
       setLadefehler(null);
       setStatus(await holeStatus());
     } catch (fehler) {
@@ -78,8 +94,10 @@ export function App() {
     const pruefe = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
-        if ((await holeVersion()) !== geladen.version) {
+        if ((await holeVersion()) !== aktuell.current?.version) {
           await neuLaden();
+          setRueckgaengig([]);
+          setGespeichert(null);
           setMeldung('Die Daten wurden außerhalb der App geändert und neu geladen.');
         }
       } catch {
@@ -99,6 +117,58 @@ export function App() {
     window.addEventListener('hashchange', beiAenderung);
     return () => window.removeEventListener('hashchange', beiAenderung);
   }, []);
+
+  /** Speichert einen neuen Stand; liefert einen Fehlertext oder `null`. */
+  const speichere = async (neu: Dataset): Promise<string | null> => {
+    const stand = aktuell.current;
+    if (!stand) return 'Die Daten sind noch nicht geladen.';
+    try {
+      uebernehmen({ version: await speichereStammbaum(neu, stand.version), daten: neu });
+      setStatus(await holeStatus());
+      return null;
+    } catch (fehler) {
+      if (fehler instanceof SpeicherKonflikt) {
+        await neuLaden();
+        setRueckgaengig([]);
+        return 'Die Daten wurden inzwischen an anderer Stelle geändert (z. B. von Claude). Die Ansicht ist jetzt neu geladen – bitte die Änderung noch einmal machen.';
+      }
+      if (fehler instanceof SpeicherFehler) return `Nicht gespeichert, weil die Daten sonst fehlerhaft wären: ${fehler.details[0]}`;
+      return `Speichern fehlgeschlagen: ${fehler instanceof Error ? fehler.message : String(fehler)}. Läuft die App noch?`;
+    }
+  };
+
+  const bearbeitung: Bearbeitung | null = geladen
+    ? {
+        daten: geladen.daten,
+        async aendere(beschreibung, aenderung) {
+          const stand = aktuell.current!;
+          let neu: Dataset;
+          try {
+            neu = aenderung(stand.daten);
+          } catch (fehler) {
+            return fehler instanceof Error ? fehler.message : String(fehler);
+          }
+          const fehler = await speichere(neu);
+          if (fehler) return fehler;
+          setRueckgaengig((bisher) => [...bisher.slice(-(RUECKGAENGIG_SCHRITTE - 1)), { daten: stand.daten, beschreibung }]);
+          setGespeichert(beschreibung);
+          setMeldung(null);
+          return null;
+        },
+      }
+    : null;
+
+  const machRueckgaengig = async () => {
+    const letzter = rueckgaengig.at(-1);
+    if (!letzter) return;
+    const fehler = await speichere(letzter.daten);
+    if (fehler) {
+      setMeldung(fehler);
+      return;
+    }
+    setRueckgaengig((bisher) => bisher.slice(0, -1));
+    setGespeichert(`Rückgängig gemacht: ${letzter.beschreibung}`);
+  };
 
   const modell = useMemo(() => (geladen ? erstelleModell(geladen.daten) : null), [geladen]);
   // Eine ausgewählte Person, die es nach dem Neuladen nicht mehr gibt, abwählen.
@@ -124,82 +194,97 @@ export function App() {
   };
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <Wappen />
-          <div>
-            <h1>Familarium</h1>
-            <small>{modell ? modell.lineage.name : 'wird geladen …'}</small>
+    <BearbeitenKontext.Provider value={bearbeitung}>
+      <div className="app">
+        <header className="topbar">
+          <div className="brand">
+            <Wappen />
+            <div>
+              <h1>Familarium</h1>
+              <small>{modell ? modell.lineage.name : 'wird geladen …'}</small>
+            </div>
           </div>
-        </div>
-        <nav className="tabs" aria-label="Bereiche">
-          {TABS.map((eintrag) => (
-            <button key={eintrag.id} aria-current={tab === eintrag.id ? 'page' : undefined} onClick={() => zeigeTab(eintrag.id)}>
-              {eintrag.label}
+          <nav className="tabs" aria-label="Bereiche">
+            {TABS.map((eintrag) => (
+              <button key={eintrag.id} aria-current={tab === eintrag.id ? 'page' : undefined} onClick={() => zeigeTab(eintrag.id)}>
+                {eintrag.label}
+              </button>
+            ))}
+          </nav>
+        </header>
+
+        {status?.sicherungFaellig ? (
+          <div className="hinweis">
+            Bitte die Daten wieder auf die externe Festplatte sichern.{' '}
+            <button className="linklike" onClick={() => zeigeTab('einstellungen')}>
+              Anleitung in den Einstellungen
             </button>
-          ))}
-        </nav>
-      </header>
-
-      {status?.sicherungFaellig ? (
-        <div className="hinweis">
-          Bitte die Daten wieder auf die externe Festplatte sichern.{' '}
-          <button className="linklike" onClick={() => zeigeTab('einstellungen')}>
-            Anleitung in den Einstellungen
-          </button>
-        </div>
-      ) : null}
-      {meldung ? (
-        <div className="hinweis leise">
-          {meldung}{' '}
-          <button className="linklike" onClick={() => setMeldung(null)}>
-            Ausblenden
-          </button>
-        </div>
-      ) : null}
-
-      <div className="workspace">
-        <main className="stage">
-          {ladefehler ? (
-            <Platzhalter
-              titel="Die Daten lassen sich nicht laden"
-              text={`Läuft der Server noch? Bitte die App neu starten. (Fehler: ${ladefehler})`}
-            />
-          ) : !modell ? (
-            <Platzhalter titel="Einen Moment …" text="Der Stammbaum wird geladen." />
-          ) : tab === 'stammbaum' || tab === 'personen' || tab === 'original' ? null : tab === 'einstellungen' ? (
-            <Einstellungen darstellung={darstellung} status={status} />
-          ) : (
-            <Platzhalter titel={TABS.find((eintrag) => eintrag.id === tab)!.label} text="Dieser Bereich wird als Nächstes gebaut." />
-          )}
-          {/* Stammbaum und Personenliste bleiben eingehängt, damit Ausschnitt, eingeklappte Äste, Suche und
-              Filter beim Tab-Wechsel erhalten bleiben. */}
-          {modell && !ladefehler ? (
-            <>
-              <div className={tab === 'stammbaum' ? undefined : 'verborgen'}>
-                <Gesamtplan m={modell} selected={auswahl} onSelect={setSelected} fokus={baumFokus} />
-              </div>
-              <div className={tab === 'personen' ? 'fuellt' : 'verborgen'}>
-                <Personen m={modell} selected={auswahl} onSelect={setSelected} />
-              </div>
-              <div className={tab === 'original' ? undefined : 'verborgen'}>
-                <Original m={modell} selected={auswahl} onSelect={setSelected} fokus={originalFokus} />
-              </div>
-            </>
-          ) : null}
-        </main>
-        {modell && auswahl && tab !== 'einstellungen' ? (
-          <Steckbrief
-            m={modell}
-            personId={auswahl}
-            onSelect={setSelected}
-            onClose={() => setSelected(null)}
-            onShowInTree={tab === 'stammbaum' ? undefined : imBaumZeigen}
-            onShowInOriginal={tab === 'original' ? undefined : imOriginalZeigen}
-          />
+          </div>
         ) : null}
+        {gespeichert ? (
+          <div className="hinweis gespeichert" role="status">
+            ✓ Gespeichert – {gespeichert}{' '}
+            {rueckgaengig.length > 0 ? (
+              <button className="linklike" onClick={machRueckgaengig}>
+                Rückgängig ({rueckgaengig.at(-1)!.beschreibung})
+              </button>
+            ) : null}{' '}
+            <button className="linklike" onClick={() => setGespeichert(null)}>
+              Ausblenden
+            </button>
+          </div>
+        ) : null}
+        {meldung ? (
+          <div className="hinweis leise">
+            {meldung}{' '}
+            <button className="linklike" onClick={() => setMeldung(null)}>
+              Ausblenden
+            </button>
+          </div>
+        ) : null}
+
+        <div className="workspace">
+          <main className="stage">
+            {ladefehler ? (
+              <Platzhalter
+                titel="Die Daten lassen sich nicht laden"
+                text={`Läuft der Server noch? Bitte die App neu starten. (Fehler: ${ladefehler})`}
+              />
+            ) : !modell ? (
+              <Platzhalter titel="Einen Moment …" text="Der Stammbaum wird geladen." />
+            ) : tab === 'stammbaum' || tab === 'personen' || tab === 'original' ? null : tab === 'einstellungen' ? (
+              <Einstellungen darstellung={darstellung} status={status} />
+            ) : (
+              <Platzhalter titel={TABS.find((eintrag) => eintrag.id === tab)!.label} text="Dieser Bereich wird als Nächstes gebaut." />
+            )}
+            {/* Stammbaum und Personenliste bleiben eingehängt, damit Ausschnitt, eingeklappte Äste, Suche und
+                Filter beim Tab-Wechsel erhalten bleiben. */}
+            {modell && !ladefehler ? (
+              <>
+                <div className={tab === 'stammbaum' ? undefined : 'verborgen'}>
+                  <Gesamtplan m={modell} selected={auswahl} onSelect={setSelected} fokus={baumFokus} />
+                </div>
+                <div className={tab === 'personen' ? 'fuellt' : 'verborgen'}>
+                  <Personen m={modell} selected={auswahl} onSelect={setSelected} />
+                </div>
+                <div className={tab === 'original' ? undefined : 'verborgen'}>
+                  <Original m={modell} selected={auswahl} onSelect={setSelected} fokus={originalFokus} />
+                </div>
+              </>
+            ) : null}
+          </main>
+          {modell && auswahl && tab !== 'einstellungen' ? (
+            <Steckbrief
+              m={modell}
+              personId={auswahl}
+              onSelect={setSelected}
+              onClose={() => setSelected(null)}
+              onShowInTree={tab === 'stammbaum' ? undefined : imBaumZeigen}
+              onShowInOriginal={tab === 'original' ? undefined : imOriginalZeigen}
+            />
+          ) : null}
+        </div>
       </div>
-    </div>
+    </BearbeitenKontext.Provider>
   );
 }
