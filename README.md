@@ -4,7 +4,7 @@
 
 Eine lokale Web-App zur Ahnenforschung: Stammbaum ansehen, Angaben mit Quellen belegen, Lücken recherchieren. Sie läuft nur auf dem eigenen Rechner.
 
-> **Status:** im Aufbau (App Version 1). Stammbaum und Steckbrief laufen, weitere Bereiche folgen.
+> **Status:** im Aufbau (App Version 1). Stammbaum, Personen, Original und Steckbrief laufen, weitere Bereiche folgen.
 
 ## Datenschutz zuerst
 
@@ -42,7 +42,7 @@ npm start          # baut die Oberfläche und startet den Server auf http://127.
 
 Die App liest und schreibt `private/daten/stammbaum.json`. Sie speichert nur, wenn die Datei seit dem Laden unverändert ist, und legt vor jedem Speichern eine Sicherungskopie in `private/sicherungen/` an (die letzten 50 und eine pro Tag).
 
-Bilder für die App (verkleinertes Wappen) erzeugt `npm run medien`.
+Bilder für die App erzeugt `npm run medien` (läuft bei `npm start` mit): das verkleinerte Wappen und das Foto des Originals als Kacheln in mehreren Zoomstufen (`private/medien/abgeleitet/`).
 
 Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit Neuladen auf http://127.0.0.1:5173).
 

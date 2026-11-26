@@ -243,6 +243,7 @@ export type PartialDate = z.infer<typeof PartialDate>;
 export type FuzzyDate = z.infer<typeof FuzzyDate>;
 export type Confidence = z.infer<typeof Confidence>;
 export type ClaimStatus = z.infer<typeof ClaimStatus>;
+export type ImageRegion = z.infer<typeof ImageRegion>;
 export type Citation = z.infer<typeof Citation>;
 export type EventClaim = z.infer<typeof EventClaim>;
 export type PersonEventType = z.infer<typeof PersonEventType>;

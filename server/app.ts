@@ -23,6 +23,7 @@ export interface Ordner {
 }
 
 const ERLAUBTE_HOSTS = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
+const BILDNAME = /^[\w-]+$/;
 const DATEINAME = /^[\w-]+(\.[\w-]+)*\.(jpe?g|png|webp)$/i;
 
 export function erstelleApp(ordner: Ordner) {
@@ -74,6 +75,29 @@ export function erstelleApp(ordner: Ordner) {
   app.get('/api/status', async (c) => {
     const einstellungen = await ladeEinstellungen(einstellungsdatei);
     return c.json({ ...einstellungen, sicherungFaellig: sicherungFaellig(einstellungen) });
+  });
+
+  // Kacheln der Original-Fotos (erzeugt von `npm run medien`): /medien/kacheln/<Bild>/<Stufe>/<Spalte>_<Zeile>.jpg
+  app.get('/medien/kacheln/:bild/info.json', async (c) => {
+    const bild = c.req.param('bild');
+    if (!BILDNAME.test(bild)) return c.notFound();
+    try {
+      const inhalt = await readFile(join(ordner.medien, 'abgeleitet', 'kacheln', bild, 'info.json'), 'utf8');
+      return c.body(inhalt, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    } catch {
+      return c.notFound();
+    }
+  });
+
+  app.get('/medien/kacheln/:bild/:stufe/:datei', async (c) => {
+    const { bild, stufe, datei } = c.req.param();
+    if (!BILDNAME.test(bild) || !/^\d{1,2}$/.test(stufe) || !/^\d{1,3}_\d{1,3}\.jpg$/.test(datei)) return c.notFound();
+    try {
+      const inhalt = await readFile(join(ordner.medien, 'abgeleitet', 'kacheln', bild, stufe, datei));
+      return c.body(inhalt, 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400' });
+    } catch {
+      return c.notFound();
+    }
   });
 
   app.get('/medien/:datei', async (c) => {

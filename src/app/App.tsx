@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { holeStatus, holeVersion, ladeStammbaum, type Geladen, type Status } from './api.ts';
 import { Einstellungen, useDarstellung } from './Einstellungen.tsx';
 import { erstelleModell } from './modell.ts';
+import { Original } from './original/Original.tsx';
 import { Personen } from './personen/Personen.tsx';
 import { Gesamtplan } from './stammbaum/Gesamtplan.tsx';
 import { Steckbrief } from './Steckbrief.tsx';
@@ -110,6 +111,12 @@ export function App() {
     setBaumFokus((bisher) => ({ id, n: (bisher?.n ?? 0) + 1 }));
     zeigeTab('stammbaum');
   };
+  const [originalFokus, setOriginalFokus] = useState<{ id: string; n: number } | null>(null);
+  const imOriginalZeigen = (id: string) => {
+    setSelected(id);
+    setOriginalFokus((bisher) => ({ id, n: (bisher?.n ?? 0) + 1 }));
+    zeigeTab('original');
+  };
 
   const zeigeTab = (id: Tab) => {
     history.replaceState(null, '', `#${id}`);
@@ -161,7 +168,7 @@ export function App() {
             />
           ) : !modell ? (
             <Platzhalter titel="Einen Moment …" text="Der Stammbaum wird geladen." />
-          ) : tab === 'stammbaum' || tab === 'personen' ? null : tab === 'einstellungen' ? (
+          ) : tab === 'stammbaum' || tab === 'personen' || tab === 'original' ? null : tab === 'einstellungen' ? (
             <Einstellungen darstellung={darstellung} status={status} />
           ) : (
             <Platzhalter titel={TABS.find((eintrag) => eintrag.id === tab)!.label} text="Dieser Bereich wird als Nächstes gebaut." />
@@ -176,6 +183,9 @@ export function App() {
               <div className={tab === 'personen' ? 'fuellt' : 'verborgen'}>
                 <Personen m={modell} selected={auswahl} onSelect={setSelected} />
               </div>
+              <div className={tab === 'original' ? undefined : 'verborgen'}>
+                <Original m={modell} selected={auswahl} onSelect={setSelected} fokus={originalFokus} />
+              </div>
             </>
           ) : null}
         </main>
@@ -186,6 +196,7 @@ export function App() {
             onSelect={setSelected}
             onClose={() => setSelected(null)}
             onShowInTree={tab === 'stammbaum' ? undefined : imBaumZeigen}
+            onShowInOriginal={tab === 'original' ? undefined : imOriginalZeigen}
           />
         ) : null}
       </div>

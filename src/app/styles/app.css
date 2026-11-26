@@ -215,6 +215,63 @@
   padding: 20px 0;
 }
 
-.im-baum {
+.steckbrief-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 12px;
+}
+
+.steckbrief-aktionen:empty {
+  display: none;
+}
+
+/* ── Tab Original ─────────────────────────────────────────────────────────── */
+
+svg.foto {
+  background: var(--surface-2);
+}
+
+.markierung {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.markierung.blut {
+  stroke: var(--accent);
+}
+
+.markierung.eingeheiratet {
+  stroke: var(--ink-soft);
+  stroke-dasharray: 5 3;
+}
+
+.markierung.mine {
+  stroke: var(--highlight);
+  stroke-width: 3;
+}
+
+.markierung:hover {
+  fill: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.markierung.gewaehlt {
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-dasharray: none;
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.foto-hinweis {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.85rem;
 }

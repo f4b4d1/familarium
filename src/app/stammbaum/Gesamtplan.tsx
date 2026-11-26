@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { formatGeneration } from '../../domain/generations.ts';
 import { KIND_LABEL, type Modell } from '../modell.ts';
+import { PersonSuche } from '../PersonSuche.tsx';
 import { BOX_H, BOX_W, boxPath, collapsedExceptOwnLine, layoutTree, pathTo, type Box, type Toggle } from './layout.ts';
 import { usePanZoom } from './usePanZoom.ts';
 
@@ -155,7 +156,6 @@ export function Gesamtplan({ m, selected, onSelect, fokus }: {
     new URLSearchParams(location.search).get('ansicht') === 'alles' ? new Set() : collapsedExceptOwnLine(m),
   );
   const [showMine, setShowMine] = useState(true);
-  const [query, setQuery] = useState('');
   const mine = useMemo(() => (showMine ? new Set(m.kekule.keys()) : new Set<string>()), [m, showMine]);
   const layout = useMemo(() => layoutTree(m, collapsed, mine), [m, collapsed, mine]);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -229,8 +229,6 @@ export function Gesamtplan({ m, selected, onSelect, fokus }: {
     });
   };
 
-  const persons = useMemo(() => m.allePersonen(), [m]);
-  const matches = query.length >= 2 ? persons.filter((s) => s.name.toLowerCase().includes(query.toLowerCase())).slice(0, 8) : [];
   const generationsRange = Array.from({ length: layout.maxGeneration - layout.minGeneration + 1 }, (_, i) => layout.minGeneration + i);
 
   // Übersichtskarte
@@ -247,26 +245,13 @@ export function Gesamtplan({ m, selected, onSelect, fokus }: {
   return (
     <div className="gesamtplan">
       <div className="toolbar">
-        <div className="search">
-          <input placeholder="Person suchen …" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Person suchen" />
-          {matches.length > 0 ? (
-            <ul className="search-results">
-              {matches.map((s) => (
-                <li key={s.id}>
-                  <button
-                    onClick={() => {
-                      show(s.id);
-                      selectInTree(s.id);
-                      setQuery('');
-                    }}
-                  >
-                    {s.name} <span className="muted">{s.generationLabel ? `· ${s.generationLabel}` : ''}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        <PersonSuche
+          m={m}
+          onPick={(id) => {
+            show(id);
+            selectInTree(id);
+          }}
+        />
         <label className="check">
           <input type="checkbox" checked={showMine} onChange={(event) => setShowMine(event.target.checked)} /> Meine Linie hervorheben
         </label>

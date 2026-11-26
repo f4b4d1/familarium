@@ -1,6 +1,6 @@
 // Server und Speicher mit dem erfundenen Demo-Stammbaum in einem Wegwerf-Ordner.
 
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -81,6 +81,19 @@ describe('Server', () => {
   it('verlangt JSON beim Speichern', async () => {
     const antwort = await app.request('/api/stammbaum', { method: 'PUT', headers: { ...HOST, 'content-type': 'text/plain' }, body: '{}' });
     expect(antwort.status).toBe(415);
+  });
+
+  it('liefert Kacheln und ihre Beschreibung, aber keine Pfade nach außen', async () => {
+    const kacheln = join(ordner, 'abgeleitet', 'kacheln', 'foto');
+    await mkdir(join(kacheln, '0'), { recursive: true });
+    await writeFile(join(kacheln, 'info.json'), '{"breite":10,"hoehe":10,"kachel":512,"stufen":1}');
+    await writeFile(join(kacheln, '0', '0_0.jpg'), 'jpg');
+    expect((await app.request('/medien/kacheln/foto/info.json', { headers: HOST })).status).toBe(200);
+    const kachel = await app.request('/medien/kacheln/foto/0/0_0.jpg', { headers: HOST });
+    expect(kachel.status).toBe(200);
+    expect(kachel.headers.get('content-type')).toBe('image/jpeg');
+    expect((await app.request('/medien/kacheln/foto/0/..%2F..%2Finfo.json', { headers: HOST })).status).toBe(404);
+    expect((await app.request('/medien/kacheln/..%2F/0/0_0.jpg', { headers: HOST })).status).toBe(404);
   });
 
   it('liefert nur verkleinerte Medien und keine Pfade nach außen', async () => {

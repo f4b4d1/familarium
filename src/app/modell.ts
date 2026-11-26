@@ -15,7 +15,7 @@ import { formatFuzzyDate, sortKey } from '../domain/dates.ts';
 import { computeGenerations, formatGeneration } from '../domain/generations.ts';
 import { computeKekuleNumbers } from '../domain/kekule.ts';
 import { protectionOf } from '../domain/protection.ts';
-import type { Dataset, EventClaim, FuzzyDate, Lineage, Partnership, Place, Source } from '../domain/schema.ts';
+import type { Dataset, EventClaim, FuzzyDate, ImageRegion, Lineage, Media, Partnership, Place, Source } from '../domain/schema.ts';
 
 export interface Kurzinfo {
   id: string;
@@ -74,6 +74,13 @@ export interface Modell {
   allePersonen(): Kurzinfo[];
   /** Ob die Person im Stammbaum vorkommt (als Nachkomme, als Partner eines Nachkommen oder als Vorfahr des Stammvaters). */
   imBaum(id: string): boolean;
+  /** Foto des Originals dieses Stammes, falls vorhanden. */
+  originalMedium?: Media;
+  /**
+   * Kästchen der Person im Original: die Fundstellen ihrer Namen (meist eines, bei doppelt gezeichneten Personen
+   * mehrere). Vermerke an Linien oder in Info-Kästchen zählen nicht dazu.
+   */
+  regionen(id: string): ImageRegion[];
 }
 
 export function erstelleModell(dataset: Dataset): Modell {
@@ -160,7 +167,26 @@ export function erstelleModell(dataset: Dataset): Modell {
     return event ? preferredClaim(event.claims) : undefined;
   };
 
+  const originalSource = lineage.originalSourceId ? sources.get(lineage.originalSourceId) : undefined;
+  const originalMedium = dataset.media.find((media) => media.id === originalSource?.mediaId);
+  const regionen = new Map<string, ImageRegion[]>();
+  for (const person of dataset.persons) {
+    const seen = new Set<string>();
+    const list: ImageRegion[] = [];
+    for (const claim of person.names) {
+      const region = claim.citation.region;
+      if (!region || region.mediaId !== originalMedium?.id) continue;
+      const key = `${region.x}|${region.y}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(region);
+    }
+    if (list.length > 0) regionen.set(person.id, list);
+  }
+
   const modell: Modell = {
+    originalMedium,
+    regionen: (id) => regionen.get(id) ?? [],
     dataset,
     index,
     lineage,

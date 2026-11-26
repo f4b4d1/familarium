@@ -15,11 +15,17 @@ export interface Bounds {
   maxY: number;
 }
 
-const MIN_K = 0.08;
-const MAX_K = 2.5;
-const clamp = (k: number) => Math.min(MAX_K, Math.max(MIN_K, k));
+/** Zoomgrenzen: 1 = Originalgröße der Zeichnung. */
+export interface ZoomGrenzen {
+  min: number;
+  max: number;
+}
 
-export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>, bounds: Bounds) {
+const STANDARD: ZoomGrenzen = { min: 0.08, max: 2.5 };
+
+export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>, bounds: Bounds, grenzen: ZoomGrenzen = STANDARD) {
+  const { min, max } = grenzen;
+  const clamp = useCallback((k: number) => Math.min(max, Math.max(min, k)), [min, max]);
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
   const [size, setSize] = useState({ width: 0, height: 0 });
   const drag = useRef<{ x: number; y: number; view: View } | null>(null);
@@ -34,12 +40,15 @@ export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>, bounds: Boun
     return () => observer.disconnect();
   }, [svgRef]);
 
-  const zoomAt = useCallback((factor: number, px: number, py: number) => {
-    setView((v) => {
-      const k = clamp(v.k * factor);
-      return { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k };
-    });
-  }, []);
+  const zoomAt = useCallback(
+    (factor: number, px: number, py: number) => {
+      setView((v) => {
+        const k = clamp(v.k * factor);
+        return { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k };
+      });
+    },
+    [clamp],
+  );
 
   // Mausrad braucht einen nicht-passiven Listener, damit die Seite nicht mitscrollt.
   useEffect(() => {
@@ -59,7 +68,7 @@ export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>, bounds: Boun
     const h = bounds.maxY - bounds.minY;
     const k = clamp(Math.min(size.width / w, size.height / h) * 0.95);
     setView({ k, x: (size.width - w * k) / 2 - bounds.minX * k, y: (size.height - h * k) / 2 - bounds.minY * k });
-  }, [bounds, size]);
+  }, [bounds, size, clamp]);
 
   const centerOn = useCallback(
     (cx: number, cy: number, k?: number) => {
@@ -68,7 +77,7 @@ export function usePanZoom(svgRef: RefObject<SVGSVGElement | null>, bounds: Boun
         return { k: nk, x: size.width / 2 - cx * nk, y: size.height / 2 - cy * nk };
       });
     },
-    [size],
+    [size, clamp],
   );
 
   /** Zeigt einen Punkt oben mittig an, z. B. den Stammvater zum Start. */

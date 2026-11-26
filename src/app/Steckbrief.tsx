@@ -70,13 +70,15 @@ function PersonLink({ m, id, onSelect }: { m: Modell; id: string; onSelect: (id:
   );
 }
 
-export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree }: {
+export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onShowInOriginal }: {
   m: Modell;
   personId: string;
   onSelect: (id: string) => void;
   onClose: () => void;
   /** Wechselt zum Stammbaum und zeigt die Person dort; fehlt im Stammbaum-Tab selbst. */
   onShowInTree?: (id: string) => void;
+  /** Wechselt zum Original und zeigt das Kästchen der Person; fehlt im Original-Tab selbst. */
+  onShowInOriginal?: (id: string) => void;
 }) {
   const person = m.index.person(personId)!;
   const s = m.kurz(personId);
@@ -106,11 +108,18 @@ export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree }: {
         {s.mentioned ? <span className="badge">nur erwähnt</span> : null}
         {s.suggested ? <span className="badge warn">Vorschlag aus Recherche</span> : null}
       </div>
-      {onShowInTree && m.imBaum(personId) ? (
-        <button className="tool wide im-baum" onClick={() => onShowInTree(personId)}>
-          Im Stammbaum zeigen
-        </button>
-      ) : null}
+      <div className="steckbrief-aktionen">
+        {onShowInTree && m.imBaum(personId) ? (
+          <button className="tool wide" onClick={() => onShowInTree(personId)}>
+            Im Stammbaum zeigen
+          </button>
+        ) : null}
+        {onShowInOriginal && m.regionen(personId).length > 0 ? (
+          <button className="tool wide" onClick={() => onShowInOriginal(personId)}>
+            Im Original zeigen
+          </button>
+        ) : null}
+      </div>
 
       {wortlaut ? (
         <section>
