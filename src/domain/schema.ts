@@ -178,6 +178,15 @@ export const Media = z.object({
   title: z.string(),
   width: z.number().int().optional(),
   height: z.number().int().optional(),
+  /** Angezeigter Ausschnitt, relativ zur Bildgröße (0 bis 1); das Foto selbst bleibt unverändert. */
+  crop: z
+    .object({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      width: z.number().min(0).max(1),
+      height: z.number().min(0).max(1),
+    })
+    .optional(),
 });
 
 // ── Stämme und Linien ─────────────────────────────────────────────────────────

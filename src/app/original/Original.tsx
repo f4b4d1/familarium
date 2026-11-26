@@ -42,7 +42,17 @@ export function Original({ m, selected, onSelect, fokus }: {
   const breite = info?.breite ?? medium?.width ?? 1;
   const hoehe = info?.hoehe ?? medium?.height ?? 1;
   const svgRef = useRef<SVGSVGElement>(null);
-  const bounds = useMemo(() => ({ minX: 0, minY: 0, maxX: breite, maxY: hoehe }), [breite, hoehe]);
+  // Nur den Ausschnitt zeigen (ohne Teppich am Rand); Koordinaten bleiben die des ganzen Fotos.
+  const crop = medium?.crop ?? { x: 0, y: 0, width: 1, height: 1 };
+  const bounds = useMemo(
+    () => ({
+      minX: crop.x * breite,
+      minY: crop.y * hoehe,
+      maxX: (crop.x + crop.width) * breite,
+      maxY: (crop.y + crop.height) * hoehe,
+    }),
+    [crop.x, crop.y, crop.width, crop.height, breite, hoehe],
+  );
   const { view, size, ready, handlers, fit, centerOn, zoomAt } = usePanZoom(svgRef, bounds, GRENZEN);
 
   // Nur erwähnte Personen stehen im Kästchen eines anderen; dort zählt die Person mit eigenem Kästchen.
@@ -143,7 +153,7 @@ export function Original({ m, selected, onSelect, fokus }: {
   const kacheln =
     info && basis && ready
       ? [
-          ...kachelnImAusschnitt(info, basis, info.stufen - 1, { left: 0, top: 0, right: breite, bottom: hoehe }),
+          ...kachelnImAusschnitt(info, basis, info.stufen - 1, { left: bounds.minX, top: bounds.minY, right: bounds.maxX, bottom: bounds.maxY }),
           ...(stufeFuer(info, view.k) < info.stufen - 1 ? kachelnImAusschnitt(info, basis, stufeFuer(info, view.k), ausschnitt) : []),
         ]
       : [];
@@ -180,7 +190,12 @@ export function Original({ m, selected, onSelect, fokus }: {
       </div>
 
       <svg ref={svgRef} className="tree foto" {...handlers}>
-        <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+        <defs>
+          <clipPath id="original-ausschnitt">
+            <rect x={bounds.minX} y={bounds.minY} width={bounds.maxX - bounds.minX} height={bounds.maxY - bounds.minY} />
+          </clipPath>
+        </defs>
+        <g transform={`translate(${view.x},${view.y}) scale(${view.k})`} clipPath="url(#original-ausschnitt)">
           {kacheln.map((kachel) => (
             <image
               key={kachel.key}
