@@ -47,4 +47,14 @@ describe('Gesamtplan-Anordnung', () => {
     const layout = layoutTree(m, new Set([...m.descendants].filter((id) => !path.includes(id))), mine);
     expect(layout.boxes.some((box) => box.personId === inLaw.id)).toBe(true);
   });
+
+  it('zeigt ein Kind, das fehlerhaft an zwei Ehen hängt, nur einmal', () => {
+    const data = Dataset.parse(demo);
+    const [first, second] = data.partnerships.filter((partnership) => partnership.children.length > 0);
+    second!.children.push({ ...first!.children[0]!, id: 'doppelt' });
+    const doubled = erstelleModell(data);
+    const layout = layoutTree(doubled, new Set(), new Set());
+    expect(layout.boxes.filter((box) => box.personId === first!.children[0]!.childId && box.kind === 'descendant')).toHaveLength(1);
+    expect(check(layout)).toEqual(SAUBER);
+  });
 });

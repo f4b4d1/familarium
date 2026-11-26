@@ -122,5 +122,11 @@ export function check(layout: TreeLayout) {
       if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) boxCollisions.push(`${a.key} ↔ ${b.key}`);
     }
   }
+  // Jede Person höchstens einmal als Nachkomme (doppelte Kennungen bringen die Anzeige durcheinander).
+  const keys = new Set<string>();
+  for (const item of [...layout.boxes, ...layout.toggles, ...layout.frames]) {
+    if (keys.has(item.key)) boxCollisions.push(`doppelt: ${item.key}`);
+    keys.add(item.key);
+  }
   return { overlaps, crossings, throughBoxes, throughLabels, boxCollisions };
 }

@@ -158,7 +158,16 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
     }
     return result;
   };
-  const hasKids = (id: string) => owned(id).some((partnership) => m.childrenOf(partnership).length > 0);
+  // Hängt ein Kind (fehlerhaft) an mehreren Ehen, erscheint es nur bei der ersten; sonst stünde es doppelt im Baum.
+  const primaryParent = new Map<string, string>();
+  for (const partnership of m.dataset.partnerships) {
+    if (!owner.has(partnership.id)) continue;
+    for (const child of partnership.children) {
+      if (child.status !== 'rejected' && !primaryParent.has(child.childId)) primaryParent.set(child.childId, partnership.id);
+    }
+  }
+  const kidsOf = (partnership: Partnership) => m.childrenOf(partnership).filter((child) => primaryParent.get(child.id) === partnership.id);
+  const hasKids = (id: string) => owned(id).some((partnership) => kidsOf(partnership).length > 0);
   const expanded = (id: string) => hasKids(id) && !collapsed.has(id);
   const multi = (id: string) => owned(id).length >= 2;
   const framed = (id: string) => owned(id).length > 0;
@@ -178,7 +187,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
     let result = slotsCache.get(partnership.id);
     if (result) return result;
     result = [];
-    for (const child of m.childrenOf(partnership)) {
+    for (const child of kidsOf(partnership)) {
       const last = result.at(-1);
       if (expanded(child.id)) result.push({ type: 'tree', child });
       else if (last?.type === 'stack') last.items.push(child);
@@ -195,7 +204,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
     const list = slots(partnership);
     return list.reduce((sum, slot) => sum + slotW(slot), 0) + SIBLING_GAP * (list.length - 1);
   };
-  const families = (id: string) => owned(id).filter((partnership) => m.childrenOf(partnership).length > 0);
+  const families = (id: string) => owned(id).filter((partnership) => kidsOf(partnership).length > 0);
   const childrenW = (id: string): number => {
     const list = families(id);
     return list.reduce((sum, partnership) => sum + groupW(partnership), 0) + SIBLING_GAP * (list.length - 1);
@@ -213,7 +222,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
 
   const countDescendants = (id: string): number =>
     owned(id).reduce(
-      (sum, partnership) => sum + m.childrenOf(partnership).reduce((inner, child) => inner + 1 + countDescendants(child.id), 0),
+      (sum, partnership) => sum + kidsOf(partnership).reduce((inner, child) => inner + 1 + countDescendants(child.id), 0),
       0,
     );
 
@@ -234,7 +243,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
     if (!expanded(id)) return;
     const height = unitH(id) + BAR_BASE + 12 + (owned(id).length - 1) * BAR_STEP;
     need.set(generation, Math.max(need.get(generation) ?? 0, height));
-    for (const partnership of owned(id)) for (const child of m.childrenOf(partnership)) visit(child.id, generation + 1);
+    for (const partnership of owned(id)) for (const child of kidsOf(partnership)) visit(child.id, generation + 1);
   };
   visit(m.lineage.progenitorId, 1);
   const minGeneration = 1 - ancestors.length;
@@ -368,7 +377,7 @@ export function layoutTree(m: Modell, collapsed: ReadonlySet<string>, mine: Read
     // Erst alle Kinder setzen, dann die Höhen der Kinderleisten wählen.
     const groups: { partnership: Partnership; index: number; points: number[]; lines: ((barY: number) => Connector)[]; anyMine: boolean }[] = [];
     partnerships.forEach((partnership, i) => {
-      if (m.childrenOf(partnership).length === 0) return;
+      if (kidsOf(partnership).length === 0) return;
       const partnerId = m.index.partnerOf(partnership, id);
       const coupleMine = mine.has(id) && !!partnerId && mine.has(partnerId);
       const group = { partnership, index: i, points: [] as number[], lines: [] as ((barY: number) => Connector)[], anyMine: false };
