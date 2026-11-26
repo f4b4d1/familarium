@@ -16,6 +16,8 @@ import {
 } from './bearbeiten/aenderungen.ts';
 import { AngabeDialog, ElternDialog, KindDialog, LoeschenDialog, NameDialog, PartnerDialog } from './bearbeiten/Formulare.tsx';
 import { useBearbeitung } from './bearbeiten/Kontext.tsx';
+import { FrageDialog } from './recherche/FrageDialog.tsx';
+import { FRAGE_STATUS } from './recherche/Recherche.tsx';
 import { CONFIDENCE_LABEL, EVENT_LABEL, KIND_LABEL, ordinal, type Modell } from './modell.ts';
 
 const STATUS_LABEL: Record<string, string> = { suggested: 'Vorschlag', rejected: 'verworfen' };
@@ -28,6 +30,7 @@ type Offen =
   | { art: 'kind'; partnershipId: string }
   | { art: 'eltern' }
   | { art: 'loeschen' }
+  | { art: 'frage' }
   | null;
 
 /** Knöpfe an einer einzelnen Angabe (nur im Bearbeiten-Modus). */
@@ -418,14 +421,12 @@ export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onSho
         ) : null}
       </section>
 
-      {questions.length > 0 ? (
+      {questions.length > 0 || bearbeiten ? (
         <section>
           <h3>Recherche</h3>
           {questions.map((question) => (
             <div key={question.id} className="fact">
-              <span className="label">
-                {{ open: 'offen', queued: 'vorgemerkt', 'in-progress': 'in Arbeit', answered: 'beantwortet', unsuccessful: 'erfolglos' }[question.status]}
-              </span>
+              <span className="label">{FRAGE_STATUS[question.status]}</span>
               <span>
                 {question.question}
                 <br />
@@ -433,6 +434,11 @@ export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onSho
               </span>
             </div>
           ))}
+          {bearbeiten ? (
+            <button className="tool wide neu" onClick={() => setOffen({ art: 'frage' })}>
+              + Frage stellen
+            </button>
+          ) : null}
         </section>
       ) : null}
 
@@ -451,6 +457,7 @@ export function Steckbrief({ m, personId, onSelect, onClose, onShowInTree, onSho
       {offen?.art === 'partner' ? <PartnerDialog m={m} personId={personId} onClose={() => setOffen(null)} /> : null}
       {offen?.art === 'kind' ? <KindDialog m={m} partnershipId={offen.partnershipId} onClose={() => setOffen(null)} /> : null}
       {offen?.art === 'eltern' ? <ElternDialog m={m} personId={personId} onClose={() => setOffen(null)} /> : null}
+      {offen?.art === 'frage' ? <FrageDialog m={m} personIds={[personId]} onClose={() => setOffen(null)} /> : null}
       {offen?.art === 'loeschen' ? <LoeschenDialog m={m} personId={personId} onClose={() => setOffen(null)} onGeloescht={onClose} /> : null}
     </aside>
   );

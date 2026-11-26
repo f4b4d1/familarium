@@ -56,6 +56,7 @@ Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit
 | `src/app/stammbaum/` | Gesamtplan: Anordnung (`layout.ts`) mit Geometrieprüfung, Darstellung, Zoom |
 | `src/app/personen/` | Tab Personen: Liste, Suche, Filter |
 | `src/app/original/` | Tab Original: Foto als Kacheln, markierte Kästchen |
+| `src/app/recherche/` | Tab Recherche: Forschungsfragen, Lücken nach Stufen (`luecken.ts`), eigene Fragen |
 | `src/app/bearbeiten/` | Bearbeiten: alle Datenänderungen (`aenderungen.ts`), Formulare, Dialog |
 | `scripts/` | Datenschutz-Wächter, Bildvorbereitung, Werkzeuge der Übertragung (`original/`) |
 | `demo/` | Erfundener Demo-Stammbaum für Tests |

@@ -478,3 +478,92 @@ svg.foto {
 .dialog-suche .search input {
   width: 100%;
 }
+
+/* ── Tab Recherche ────────────────────────────────────────────────────────── */
+
+.recherche section {
+  margin-top: 24px;
+}
+
+.recherche-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.recherche-kopf h2 {
+  margin: 0;
+}
+
+.recherche-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recherche-liste li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.recherche-liste li > div {
+  flex: 1;
+}
+
+.recherche-liste li.gewaehlt {
+  background: var(--accent-soft);
+}
+
+.recherche-liste .mini-knopf {
+  white-space: nowrap;
+  padding: 2px 10px;
+}
+
+.badge.status-queued,
+.badge.status-in-progress {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.badge.status-answered {
+  opacity: 0.75;
+}
+
+.stufe {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 12px;
+  background: var(--surface);
+}
+
+.stufe summary {
+  cursor: pointer;
+  padding: 10px 14px;
+}
+
+.stufe[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.stufe summary .klein {
+  margin-top: 2px;
+}
+
+.stufe .leer {
+  padding: 12px 14px;
+}
+
+.dialog textarea {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font: inherit;
+  resize: vertical;
+}

@@ -9,6 +9,7 @@ import { Einstellungen, useDarstellung } from './Einstellungen.tsx';
 import { erstelleModell } from './modell.ts';
 import { Original } from './original/Original.tsx';
 import { Personen } from './personen/Personen.tsx';
+import { Recherche } from './recherche/Recherche.tsx';
 import { Gesamtplan } from './stammbaum/Gesamtplan.tsx';
 import { Steckbrief } from './Steckbrief.tsx';
 
@@ -252,12 +253,10 @@ export function App() {
               />
             ) : !modell ? (
               <Platzhalter titel="Einen Moment …" text="Der Stammbaum wird geladen." />
-            ) : tab === 'stammbaum' || tab === 'personen' || tab === 'original' ? null : tab === 'einstellungen' ? (
+            ) : tab === 'einstellungen' ? (
               <Einstellungen darstellung={darstellung} status={status} />
-            ) : (
-              <Platzhalter titel={TABS.find((eintrag) => eintrag.id === tab)!.label} text="Dieser Bereich wird als Nächstes gebaut." />
-            )}
-            {/* Stammbaum und Personenliste bleiben eingehängt, damit Ausschnitt, eingeklappte Äste, Suche und
+            ) : null}
+            {/* Stammbaum, Personenliste und Recherche bleiben eingehängt, damit Ausschnitt, eingeklappte Äste, Suche und
                 Filter beim Tab-Wechsel erhalten bleiben. */}
             {modell && !ladefehler ? (
               <>
@@ -266,6 +265,9 @@ export function App() {
                 </div>
                 <div className={tab === 'personen' ? 'fuellt' : 'verborgen'}>
                   <Personen m={modell} selected={auswahl} onSelect={setSelected} />
+                </div>
+                <div className={tab === 'recherche' ? 'fuellt' : 'verborgen'}>
+                  <Recherche m={modell} selected={auswahl} onSelect={setSelected} />
                 </div>
                 <div className={tab === 'original' ? undefined : 'verborgen'}>
                   <Original m={modell} selected={auswahl} onSelect={setSelected} fokus={originalFokus} />

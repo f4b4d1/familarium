@@ -25,7 +25,7 @@ import { useBearbeitung } from './Kontext.tsx';
 
 // ── Bausteine ─────────────────────────────────────────────────────────────────
 
-function Feld({ label, hinweis, fehler, children }: { label: string; hinweis?: ReactNode; fehler?: boolean; children: ReactNode }) {
+export function Feld({ label, hinweis, fehler, children }: { label: string; hinweis?: ReactNode; fehler?: boolean; children: ReactNode }) {
   return (
     <label className="feld">
       <span className="feld-label">{label}</span>

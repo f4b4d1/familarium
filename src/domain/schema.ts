@@ -226,6 +226,8 @@ export const ResearchQuestion = z.object({
   question: z.string(),
   personIds: z.array(Id),
   origin: z.enum(['gap', 'manual']),
+  /** Bei Herkunft `gap`: Kennung der Lücke (z. B. „eltern:p-001"), damit sie nicht erneut vorgeschlagen wird. */
+  gapId: z.string().optional(),
   /** offen, für Claude vorgemerkt, in Arbeit, beantwortet, erfolglos */
   status: z.enum(['open', 'queued', 'in-progress', 'answered', 'unsuccessful']),
   createdAt: z.string(),

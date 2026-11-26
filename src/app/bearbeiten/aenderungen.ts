@@ -82,6 +82,12 @@ function neueIds(d: Dataset, anfang: string, anzahl: number): string[] {
 
 const neueId = (d: Dataset, anfang: string) => neueIds(d, anfang, 1)[0]!;
 
+/** Datum als „2026-11-27“, nach der Uhr des Rechners (nicht UTC: kurz nach Mitternacht wäre es sonst noch gestern). */
+function isoDatum(heute: Date): string {
+  const zwei = (zahl: number) => String(zahl).padStart(2, '0');
+  return `${heute.getFullYear()}-${zwei(heute.getMonth() + 1)}-${zwei(heute.getDate())}`;
+}
+
 function datumDeutsch(heute: Date): string {
   return heute.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
 }
@@ -103,7 +109,7 @@ function quelleAufloesen(d: Dataset, wahl: QuellenWahl, heute: Date): Source {
     kind: wahl.art === 'neu' ? wahl.kind : 'family-knowledge',
     title: titel,
     ...(wahl.art === 'neu' && leer(wahl.url) ? { url: leer(wahl.url) } : {}),
-    enteredAt: heute.toISOString().slice(0, 10),
+    enteredAt: isoDatum(heute),
   };
   d.sources.push(quelle);
   return quelle;
@@ -440,4 +446,40 @@ export function personLoeschen(alt: Dataset, personId: string): Dataset {
   d.partnerships = d.partnerships.filter((pa) => pa.children.length > 0 || pa.partners.filter(Boolean).length === 2);
   for (const question of d.researchQuestions) question.personIds = question.personIds.filter((id) => id !== personId);
   return d;
+}
+
+// ── Recherche ─────────────────────────────────────────────────────────────────
+
+export interface NeueFrage {
+  question: string;
+  personIds: string[];
+  /** Kennung der Lücke, aus der die Frage entsteht; fehlt bei selbst gestellten Fragen. */
+  gapId?: string;
+  /**
+   * Für Claude vormerken (`queued`) oder offen lassen (`open`). Fragen zu geschützten Personen bleiben offen,
+   * denn Claude recherchiert sie nicht extern (ADR 0003).
+   */
+  status: 'open' | 'queued';
+}
+
+export function frageAnlegen(alt: Dataset, neu: NeueFrage, heute = new Date()): { daten: Dataset; id: string } {
+  const question = leer(neu.question);
+  if (!question) throw new AenderungsFehler('Bitte die Frage eingeben.');
+  const d = klon(alt);
+  for (const personId of neu.personIds) person(d, personId);
+  if (neu.gapId && d.researchQuestions.some((frage) => frage.gapId === neu.gapId)) {
+    throw new AenderungsFehler('Zu dieser Lücke gibt es schon eine Frage.');
+  }
+  const id = neueId(d, 'app-q-');
+  d.researchQuestions.push({
+    id,
+    question,
+    personIds: [...new Set(neu.personIds)],
+    origin: neu.gapId ? 'gap' : 'manual',
+    ...(neu.gapId ? { gapId: neu.gapId } : {}),
+    status: neu.status,
+    createdAt: isoDatum(heute),
+    attempts: [],
+  });
+  return { daten: d, id };
 }
