@@ -46,6 +46,23 @@ Bilder für die App erzeugt `npm run medien` (läuft bei `npm start` mit): das v
 
 Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit Neuladen auf http://127.0.0.1:5173).
 
+## Aufbau
+
+| Ordner | Inhalt |
+|---|---|
+| `server/` | Lokaler Hono-Server: Laden und Speichern mit Konfliktschutz (`speicher.ts`), Sicherungskopien, Bildkacheln, Start (`main.ts`) |
+| `src/domain/` | Datenmodell (`schema.ts`), Generationen, Ahnennummern, Schutzregel, Deutung von Wortlaut und Datumseingaben |
+| `src/app/` | Oberfläche (React): `App.tsx` (Tabs, Speichern, Rückgängig), `modell.ts` (Anzeige-Modell), `Steckbrief.tsx` |
+| `src/app/stammbaum/` | Gesamtplan: Anordnung (`layout.ts`) mit Geometrieprüfung, Darstellung, Zoom |
+| `src/app/personen/` | Tab Personen: Liste, Suche, Filter |
+| `src/app/original/` | Tab Original: Foto als Kacheln, markierte Kästchen |
+| `src/app/bearbeiten/` | Bearbeiten: alle Datenänderungen (`aenderungen.ts`), Formulare, Dialog |
+| `scripts/` | Datenschutz-Wächter, Bildvorbereitung, Werkzeuge der Übertragung (`original/`) |
+| `demo/` | Erfundener Demo-Stammbaum für Tests |
+| `prototypes/` | Wegwerf-Entwürfe aus Schritt 2 |
+
+Regeln, die der Code durchsetzt: Angaben aus dem Original bleiben wörtlich und lassen sich nur verwerfen oder bevorzugen ([ADR 0004](docs/adr/0004-original-woertlich-und-vollstaendig.md)); jede Angabe hat eine Quelle ([ADR 0002](docs/adr/0002-angaben-mit-quelle-statt-personenfelder.md)); neue Einträge aus der App bekommen Kennungen mit `app-`.
+
 ## Dokumentation
 
 - [GLOSSARY.md](GLOSSARY.md): die Fachbegriffe der Ahnenforschung, wie sie hier verwendet werden
