@@ -4,7 +4,7 @@
 
 Eine lokale Web-App zur Ahnenforschung: Stammbaum ansehen, Angaben mit Quellen belegen, Lücken recherchieren. Sie läuft nur auf dem eigenen Rechner.
 
-> **Status:** im Aufbau (App Version 1). Stammbaum, Personen, Original und Steckbrief mit Bearbeiten laufen; Recherche und Sicherung folgen.
+> **Status:** im Aufbau (App Version 1). Stammbaum, Personen, Original, Steckbrief mit Bearbeiten, Recherche und Einstellungen mit Sicherung laufen.
 
 ## Datenschutz zuerst
 
@@ -42,7 +42,9 @@ npm start          # baut die Oberfläche und startet den Server auf http://127.
 
 Die App liest und schreibt `private/daten/stammbaum.json`. Sie speichert nur, wenn die Datei seit dem Laden unverändert ist, und legt vor jedem Speichern eine Sicherungskopie in `private/sicherungen/` an (die letzten 50 und eine pro Tag).
 
-Bilder für die App erzeugt `npm run medien` (läuft bei `npm start` mit): das verkleinerte Wappen und das Foto des Originals als Kacheln in mehreren Zoomstufen (`private/medien/abgeleitet/`).
+Bilder für die App erzeugt `npm run medien` (läuft bei `npm start` mit): das verkleinerte Wappen, das Symbol für die Desktop-Verknüpfung und das Foto des Originals als Kacheln in mehreren Zoomstufen (`private/medien/abgeleitet/`).
+
+Im Tab Einstellungen: Anleitung zur Sicherung auf eine externe Festplatte, Knopf „Sicherungspaket erstellen“ (ZIP des ganzen Ordners `private/` ohne `medien/abgeleitet/`, landet im Download-Ordner), Knopf „Sicherung erledigt“ (setzt die Erinnerung zurück: nach 30 Tagen oder mehr als 50 Änderungen) und „Verknüpfung anlegen“ (Symbol auf dem Windows-Desktop).
 
 Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit Neuladen auf http://127.0.0.1:5173).
 
@@ -50,7 +52,7 @@ Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit
 
 | Ordner | Inhalt |
 |---|---|
-| `server/` | Lokaler Hono-Server: Laden und Speichern mit Konfliktschutz (`speicher.ts`), Sicherungskopien, Bildkacheln, Start (`main.ts`) |
+| `server/` | Lokaler Hono-Server: Laden und Speichern mit Konfliktschutz (`speicher.ts`), Sicherungskopien, Sicherungspaket (`zip.ts`), Desktop-Verknüpfung, Bildkacheln, Start (`main.ts`) |
 | `src/domain/` | Datenmodell (`schema.ts`), Generationen, Ahnennummern, Schutzregel, Deutung von Wortlaut und Datumseingaben |
 | `src/app/` | Oberfläche (React): `App.tsx` (Tabs, Speichern, Rückgängig), `modell.ts` (Anzeige-Modell), `Steckbrief.tsx` |
 | `src/app/stammbaum/` | Gesamtplan: Anordnung (`layout.ts`) mit Geometrieprüfung, Darstellung, Zoom |

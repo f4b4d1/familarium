@@ -739,3 +739,49 @@ svg.foto {
   color: var(--accent);
   font-weight: 600;
 }
+
+/* ── Tab Einstellungen: Sicherung, Verknüpfung ────────────────────────────── */
+
+.einstellung-titel {
+  margin: 20px 0 8px;
+  font-size: 1.05rem;
+}
+
+.anleitung {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.anleitung li {
+  margin: 6px 0;
+}
+
+.anleitung-knopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0 4px;
+}
+
+.einstellung-meldung {
+  margin: 0;
+  color: var(--accent);
+}
+
+.einstellung-meldung.fehler {
+  color: var(--warn);
+}
+
+.anleitung-mehr {
+  margin-top: 12px;
+}
+
+.anleitung-mehr summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.anleitung-mehr .anleitung {
+  margin-top: 8px;
+}

@@ -3,10 +3,12 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, inflateRawSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { erstelleApp } from './app.ts';
 import { sicherungFaellig } from './einstellungen.ts';
 import { zuBehalten } from './speicher.ts';
+import { erstelleZip } from './zip.ts';
 
 const demoText = await readFile(new URL('../demo/demo-stammbaum.json', import.meta.url), 'utf8');
 
@@ -121,5 +123,76 @@ describe('Sicherungen', () => {
     expect(sicherungFaellig({ letzteSicherung: '2026-01-20T12:00:00', aenderungenSeitSicherung: 0 }, jetzt)).toBe(true);
     expect(sicherungFaellig({ letzteSicherung: '2026-02-20T12:00:00', aenderungenSeitSicherung: 51 }, jetzt)).toBe(true);
     expect(sicherungFaellig({ letzteSicherung: null, aenderungenSeitSicherung: 0 }, jetzt)).toBe(false);
+  });
+});
+
+/** Liest ein ZIP über das Inhaltsverzeichnis am Ende zurück und prüft jede Prüfsumme. */
+function leseZip(zip: Buffer): Map<string, string> {
+  const ende = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const anzahl = zip.readUInt16LE(ende + 10);
+  let stelle = zip.readUInt32LE(ende + 16);
+  const dateien = new Map<string, string>();
+  for (let i = 0; i < anzahl; i++) {
+    expect(zip.readUInt32LE(stelle)).toBe(0x02014b50);
+    const methode = zip.readUInt16LE(stelle + 10);
+    const pruefsumme = zip.readUInt32LE(stelle + 16);
+    const gepackt = zip.readUInt32LE(stelle + 20);
+    const namensLaenge = zip.readUInt16LE(stelle + 28);
+    const kopf = zip.readUInt32LE(stelle + 42);
+    const name = zip.toString('utf8', stelle + 46, stelle + 46 + namensLaenge);
+    const start = kopf + 30 + zip.readUInt16LE(kopf + 26) + zip.readUInt16LE(kopf + 28);
+    const roh = zip.subarray(start, start + gepackt);
+    const inhalt = methode === 8 ? inflateRawSync(roh) : roh;
+    expect(crc32(inhalt)).toBe(pruefsumme);
+    dateien.set(name, inhalt.toString('utf8'));
+    stelle += 46 + namensLaenge + zip.readUInt16LE(stelle + 30) + zip.readUInt16LE(stelle + 32);
+  }
+  return dateien;
+}
+
+describe('Sicherung auf die externe Festplatte', () => {
+  it('packt Dateien mit Umlauten im Namen, Bilder ungepackt', () => {
+    const zip = erstelleZip([
+      { name: 'private/daten/notiz-über.txt', inhalt: Buffer.from('Musterdorf '.repeat(100)), geaendert: new Date('2026-03-01T12:00:00') },
+      { name: 'private/medien/foto.jpg', inhalt: Buffer.from('kein echtes Bild'), geaendert: new Date('2026-03-01T12:00:00') },
+    ]);
+    const dateien = leseZip(zip);
+    expect(dateien.get('private/daten/notiz-über.txt')).toBe('Musterdorf '.repeat(100));
+    expect(dateien.get('private/medien/foto.jpg')).toBe('kein echtes Bild');
+    expect(zip.length).toBeLessThan(400);
+  });
+
+  it('liefert das Sicherungspaket ohne die abgeleiteten Bilder', async () => {
+    await mkdir(join(ordner, 'medien', 'abgeleitet'), { recursive: true });
+    await writeFile(join(ordner, 'medien', 'foto.jpg'), 'original');
+    await writeFile(join(ordner, 'medien', 'abgeleitet', 'klein.jpg'), 'klein');
+    const mitPaket = erstelleApp({ daten: ordner, medien: join(ordner, 'medien'), sicherungen: join(ordner, 'sicherungen'), privat: ordner });
+    const antwort = await mitPaket.request('/api/sicherungspaket', { headers: HOST });
+    expect(antwort.status).toBe(200);
+    expect(antwort.headers.get('content-disposition')).toMatch(/^attachment; filename="familarium-sicherung-\d{4}-\d{2}-\d{2}\.zip"$/);
+    const dateien = leseZip(Buffer.from(await antwort.arrayBuffer()));
+    expect(dateien.get('private/stammbaum.json')).toBe(demoText);
+    expect(dateien.get('private/medien/foto.jpg')).toBe('original');
+    expect([...dateien.keys()].some((name) => name.includes('abgeleitet'))).toBe(false);
+    // Ohne Ordner `private` gibt es kein Paket.
+    expect((await app.request('/api/sicherungspaket', { headers: HOST })).status).toBe(404);
+  });
+
+  it('„Sicherung erledigt" setzt Datum und Zähler zurück', async () => {
+    const { version, daten } = await laden();
+    await speichern({ version, daten: { ...daten, persons: [...daten.persons] } });
+    await writeFile(join(ordner, 'einstellungen.json'), '{"letzteSicherung":null,"aenderungenSeitSicherung":7}');
+    const ohneJson = await app.request('/api/sicherung/erledigt', { method: 'POST', headers: { ...HOST, 'content-type': 'text/plain' } });
+    expect(ohneJson.status).toBe(415);
+    const antwort = await app.request('/api/sicherung/erledigt', { method: 'POST', headers: { ...HOST, 'content-type': 'application/json' }, body: '{}' });
+    const status = (await antwort.json()) as { letzteSicherung: string; aenderungenSeitSicherung: number; sicherungFaellig: boolean };
+    expect(status.aenderungenSeitSicherung).toBe(0);
+    expect(status.sicherungFaellig).toBe(false);
+    expect(Date.now() - new Date(status.letzteSicherung).getTime()).toBeLessThan(60_000);
+  });
+
+  it('legt ohne Startskript keine Verknüpfung an', async () => {
+    const antwort = await app.request('/api/verknuepfung', { method: 'POST', headers: { ...HOST, 'content-type': 'application/json' }, body: '{}' });
+    expect(antwort.status).toBe(501);
   });
 });

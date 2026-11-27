@@ -267,7 +267,7 @@ export function App() {
             ) : !modell ? (
               <Platzhalter titel="Einen Moment …" text="Der Stammbaum wird geladen." />
             ) : tab === 'einstellungen' ? (
-              <Einstellungen darstellung={darstellung} status={status} />
+              <Einstellungen darstellung={darstellung} status={status} setStatus={setStatus} />
             ) : null}
             {/* Stammbaum, Personenliste und Recherche bleiben eingehängt, damit Ausschnitt, eingeklappte Äste, Suche und
                 Filter beim Tab-Wechsel erhalten bleiben. */}

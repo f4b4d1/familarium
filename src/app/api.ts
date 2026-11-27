@@ -54,3 +54,32 @@ export async function speichereStammbaum(daten: Dataset, version: string): Promi
   if (antwort.status === 422) throw new SpeicherFehler(((await antwort.json()) as { fehler: string[] }).fehler);
   return (await json<{ version: string }>(antwort)).version;
 }
+
+/** Der Nutzer hat das Sicherungspaket auf die externe Festplatte kopiert. */
+export async function meldeSicherungErledigt(): Promise<Status> {
+  return json<Status>(await fetch('/api/sicherung/erledigt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+}
+
+/** Lädt das Sicherungspaket (ZIP des Ordners `private`) in den Download-Ordner; liefert den Dateinamen. */
+export async function ladeSicherungspaketHerunter(): Promise<string> {
+  const antwort = await fetch('/api/sicherungspaket');
+  if (!antwort.ok) throw new Error(`Server antwortet mit ${antwort.status}`);
+  const name = /filename="([^"]+)"/.exec(antwort.headers.get('content-disposition') ?? '')?.[1] ?? 'familarium-sicherung.zip';
+  const adresse = URL.createObjectURL(await antwort.blob());
+  const verweis = document.createElement('a');
+  verweis.href = adresse;
+  verweis.download = name;
+  document.body.append(verweis);
+  verweis.click();
+  verweis.remove();
+  setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
+  return name;
+}
+
+/** Legt die Verknüpfung „Familarium" auf dem Desktop an; liefert ihren Pfad. */
+export async function legeVerknuepfungAn(): Promise<string> {
+  const antwort = await fetch('/api/verknuepfung', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  const inhalt = (await antwort.json()) as { pfad?: string; fehler?: string[] };
+  if (!antwort.ok || !inhalt.pfad) throw new Error(inhalt.fehler?.join(' ') ?? `Server antwortet mit ${antwort.status}`);
+  return inhalt.pfad;
+}

@@ -18,6 +18,8 @@ const app = erstelleApp({
   medien: 'private/medien',
   sicherungen: 'private/sicherungen',
   oberflaeche: argumente.includes('--ohne-oberflaeche') ? undefined : 'dist',
+  privat: 'private',
+  startskript: 'Familarium starten.cmd',
 });
 
 serve({ fetch: app.fetch, hostname: '127.0.0.1', port }, () => {

@@ -4,6 +4,7 @@ Die Originalfotos in private/medien/ sind sehr groß (bis 200 Megapixel). Der Se
 nie direkt aus, sondern nur Ableitungen aus private/medien/abgeleitet/:
 
 - wappen-klein.jpg: Wappen für die Kopfzeile (Höhe 160 Pixel).
+- familarium.ico: Wappen als Symbol für die Desktop-Verknüpfung (Einstellungen).
 - kacheln/<Bildname>/: das Foto jedes Originals (Stamm → Quelle → Medium) als Kacheln in mehreren Zoomstufen,
   wie bei Online-Karten. Stufe 0 ist die volle Auflösung, jede weitere halb so groß, bis das ganze Bild in eine
   Kachel passt. Dazu info.json mit Breite, Höhe, Kachelgröße und Zahl der Stufen.
@@ -43,6 +44,24 @@ def verkleinere(quelle: Path, ziel: Path, hoehe: int) -> None:
         bild = ImageOps.exif_transpose(bild).convert("RGB")
         bild.thumbnail((hoehe * 4, hoehe), Image.Resampling.LANCZOS)
         bild.save(ziel, "JPEG", quality=88)
+    print(f"erzeugt: {ziel.name}")
+
+
+def symbol(quelle: Path, ziel: Path) -> None:
+    """Wappen quadratisch mit durchsichtigem Rand als Windows-Symbol in mehreren Größen."""
+    if not quelle.exists():
+        print(f"fehlt: {quelle.name}")
+        return
+    if not veraltet(quelle, ziel):
+        print(f"aktuell: {ziel.name}")
+        return
+    with Image.open(quelle) as bild:
+        bild.draft("RGB", (1024, 1024))
+        bild = ImageOps.exif_transpose(bild).convert("RGBA")
+        bild.thumbnail((256, 256), Image.Resampling.LANCZOS)
+        quadrat = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+        quadrat.paste(bild, ((256 - bild.width) // 2, (256 - bild.height) // 2))
+        quadrat.save(ziel, "ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     print(f"erzeugt: {ziel.name}")
 
 
@@ -95,6 +114,7 @@ def originale() -> list[Path]:
 def main() -> None:
     ZIEL.mkdir(parents=True, exist_ok=True)
     verkleinere(MEDIEN / "wappen.jpg", ZIEL / "wappen-klein.jpg", 160)
+    symbol(MEDIEN / "wappen.jpg", ZIEL / "familarium.ico")
     for datei in originale():
         kachle(datei)
 
