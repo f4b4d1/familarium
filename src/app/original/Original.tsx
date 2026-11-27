@@ -131,6 +131,19 @@ export function Original({ m, selected, onSelect, fokus }: {
     if (fokus) zeige(fokus.id);
   }, [fokus?.n]);
 
+  // Auswahl von außerhalb des Fotos (z. B. Klick auf einen Namen im Steckbrief): zum Kästchen springen.
+  // Wer im Foto selbst klickt oder sucht, soll nicht springen; dafür merkt sich `gewaehltImFoto` die Person.
+  const gewaehltImFoto = useRef<string | null>(selected);
+  useEffect(() => {
+    if (selected && selected !== gewaehltImFoto.current && m.regionen(selected).length > 0) zeige(selected);
+    gewaehltImFoto.current = selected;
+  }, [selected]);
+
+  const waehleImFoto = (id: string) => {
+    gewaehltImFoto.current = id;
+    onSelect(id);
+  };
+
   const hatMarkierung = useMemo(() => (person: Kurzinfo) => m.regionen(person.id).length > 0, [m]);
 
   if (!medium) return <p className="platzhalter muted">Zu diesem Stamm ist kein Foto des Originals hinterlegt.</p>;
@@ -166,7 +179,7 @@ export function Original({ m, selected, onSelect, fokus }: {
           nur={hatMarkierung}
           onPick={(id) => {
             zeige(id);
-            onSelect(id);
+            waehleImFoto(id);
           }}
         />
         <label className="check">
@@ -229,7 +242,7 @@ export function Original({ m, selected, onSelect, fokus }: {
                     rx={markierung.height * 0.08}
                     onClick={(event) => {
                       event.stopPropagation();
-                      onSelect(markierung.personId);
+                      waehleImFoto(markierung.personId);
                     }}
                   >
                     <title>{[s.name, s.born ? `* ${s.born}` : '', s.died ? `† ${s.died}` : ''].filter(Boolean).join('\n')}</title>
