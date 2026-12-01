@@ -122,13 +122,13 @@ const EHE_EREIGNISSE: readonly string[] = ['marriage', 'engagement', 'divorce', 
 
 const leer = (text: string | undefined) => (text?.trim() ? text.trim() : undefined);
 
-function isoDatum(heute: Date): string {
+export function isoDatum(heute: Date): string {
   const zwei = (zahl: number) => String(zahl).padStart(2, '0');
   return `${heute.getFullYear()}-${zwei(heute.getMonth() + 1)}-${zwei(heute.getDate())}`;
 }
 
 /** Vergibt fortlaufende Kennungen je Anfang, ab der höchsten schon vergebenen. */
-function kennungsGeber(d: Dataset) {
+export function kennungsGeber(d: Dataset) {
   const text = JSON.stringify(d);
   const stand = new Map<string, number>();
   return (anfang: string) => {

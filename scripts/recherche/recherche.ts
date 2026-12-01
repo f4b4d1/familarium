@@ -9,29 +9,16 @@
 // Konfliktschutz wie bei Änderungen in der App.
 
 import { readFile } from 'node:fs/promises';
-import { findBrokenReferences } from '../../src/domain/dataset.ts';
 import { formatFuzzyDate } from '../../src/domain/dates.ts';
 import { protectionOf } from '../../src/domain/protection.ts';
-import { Dataset } from '../../src/domain/schema.ts';
+import type { Dataset } from '../../src/domain/schema.ts';
 import { EVENT_LABEL, erstelleModell, type Modell } from '../../src/app/modell.ts';
+import { ladeDatenbestand, portAusArgumenten, pruefeDatenbestand, speichereDatenbestand } from '../schnittstelle.ts';
 import { ergebnisEintragen, ErgebnisFehler, type Ergebnis } from './ergebnis.ts';
 
 const argumente = process.argv.slice(2);
-const portIndex = argumente.indexOf('--port');
-const port = portIndex >= 0 ? Number(argumente[portIndex + 1]) : 4800;
-const adresse = `http://127.0.0.1:${port}/api/stammbaum`;
-
-async function lade(): Promise<{ version: string; daten: Dataset }> {
-  let antwort: Response;
-  try {
-    antwort = await fetch(adresse);
-  } catch {
-    throw new Error(`Die App antwortet nicht auf Port ${port}. Bitte Familarium starten.`);
-  }
-  if (!antwort.ok) throw new Error(`Laden fehlgeschlagen: ${antwort.status}`);
-  const body = (await antwort.json()) as { version: string; daten: unknown };
-  return { version: body.version, daten: Dataset.parse(body.daten) };
-}
+const port = portAusArgumenten(argumente);
+const lade = () => ladeDatenbestand(port);
 
 /** Steckbrief einer Person als Text: Namen, Ereignisse mit Wortlaut, Eltern, Partner, Kinder, Geschwister. */
 function steckbrief(m: Modell, id: string, heute: Date): string[] {
@@ -106,24 +93,19 @@ async function eintragen(datei: string, probe: boolean) {
   const ergebnis = JSON.parse(await readFile(datei, 'utf8')) as Ergebnis;
   const { version, daten } = await lade();
   const { daten: neu, bericht } = ergebnisEintragen(daten, ergebnis);
-  const geprueft = Dataset.safeParse(neu);
-  if (!geprueft.success) throw new ErgebnisFehler(`Ungültig: ${geprueft.error.issues.slice(0, 5).map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`);
-  const kaputt = findBrokenReferences(geprueft.data);
-  if (kaputt.length) throw new ErgebnisFehler(`Kaputte Verweise: ${kaputt.slice(0, 5).join('; ')}`);
+  let geprueft: Dataset;
+  try {
+    geprueft = pruefeDatenbestand(neu);
+  } catch (fehler) {
+    throw new ErgebnisFehler(fehler instanceof Error ? fehler.message : String(fehler));
+  }
   for (const zeile of bericht) console.log(`- ${zeile}`);
   if (probe) {
     console.log('\nProbe: nichts gespeichert.');
     return;
   }
-  const antwort = await fetch(adresse, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ version, daten: geprueft.data }),
-  });
-  const body = (await antwort.json()) as { version?: string; fehler?: string[] };
-  if (antwort.status === 409) throw new Error('Konflikt: Der Datenbestand wurde inzwischen geändert. Bitte erneut eintragen.');
-  if (!antwort.ok) throw new Error(`Speichern fehlgeschlagen (${antwort.status}): ${(body.fehler ?? []).join('; ')}`);
-  console.log(`\nGespeichert (Version ${body.version}). In der App mit F5 neu laden.`);
+  const neueVersion = await speichereDatenbestand(port, version, geprueft);
+  console.log(`\nGespeichert (Version ${neueVersion}). In der App mit F5 neu laden.`);
 }
 
 try {
