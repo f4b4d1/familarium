@@ -68,7 +68,6 @@
     <option value="alle">alle</option>
     <option value="erledigt">nur erledigte</option>
   </select>
-  <button id="bauen" title="Datenbestand der App mit allen Entscheidungen neu erzeugen">Datenbestand aktualisieren</button>
   <span id="status"></span>
 </header>
 <nav id="liste"></nav>
@@ -324,7 +323,7 @@ function naechste() {
   const i = karten.findIndex(k => k.schluessel === aktiv);
   const rest = [...karten.slice(i + 1), ...karten.slice(0, i)];
   const n = rest.find(k => !erledigt(k));
-  if (n) waehle(n.schluessel); else { zeigeListe(); document.getElementById('inhalt').innerHTML = '<div class="leer">Alles erledigt 🎉<br><br>Mit „Datenbestand aktualisieren" fließen die Entscheidungen in die App.</div>'; }
+  if (n) waehle(n.schluessel); else { zeigeListe(); document.getElementById('inhalt').innerHTML = '<div class="leer">Alles erledigt 🎉<br><br>Änderungen am Stammbaum machst du direkt in der App.</div>'; }
 }
 
 async function aktion(was) {
@@ -364,17 +363,6 @@ document.getElementById('inhalt').addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); aktion('speichern'); }
   else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); naechste(); }
-});
-
-document.getElementById('bauen').addEventListener('click', async () => {
-  const st = document.getElementById('status');
-  st.className = ''; st.textContent = 'baue Datenbestand …';
-  const r = await fetch('/neu-bauen', { method: 'POST' });
-  const text = await r.text();
-  st.className = r.ok ? '' : 'fehler';
-  st.textContent = r.ok ? 'Datenbestand aktualisiert ✓' : 'Fehler beim Bauen';
-  st.title = text;
-  if (r.ok) laden(aktiv);
 });
 
 laden();

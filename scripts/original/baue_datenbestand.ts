@@ -2,6 +2,8 @@
 // Enthält bewusst keine Namen: Familienname und Familienwissen kommen aus private/daten/familienwissen.json.
 //
 // Aufruf: node scripts/original/baue_datenbestand.ts
+// Gibt es den Datenbestand schon, bricht das Skript ab: Er ist seit der App führend, ein Neubau würde alle Änderungen
+// aus der App ersetzen. Nur wer das wirklich will, hängt --ueberschreiben an.
 // Liest:  private/arbeit/beziehungen.json  (Personen-Kästchen, Ehen, Info-Kästchen – vom Nutzer geprüft)
 //         private/arbeit/deutung/ergebnis-*.json  (Deutung der Kästchen: Vornamen, Nachname, Geschlecht, Herkunft …)
 //         private/arbeit/orte.json  (Ortsverzeichnis: Schreibweise im Original → heutiger Ort)
@@ -28,6 +30,11 @@ import { guessSex, parseBox, parseEvent, type ParsedEvent } from '../../src/doma
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
+
+if (existsSync(new URL('private/daten/stammbaum.json', root)) && !process.argv.includes('--ueberschreiben')) {
+  console.error('Abgebrochen: private/daten/stammbaum.json gibt es schon. Ein Neubau würde alle Änderungen aus der App ersetzen.');
+  process.exit(1);
+}
 
 // ── Eingaben ─────────────────────────────────────────────────────────────────
 

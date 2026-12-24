@@ -25,6 +25,28 @@ export function parseBlocklist(text) {
   return [...new Set(terms)];
 }
 
+/**
+ * Nachnamen und Orte aus dem Datenbestand (private/daten/stammbaum.json), damit neue Personen sofort geschützt sind.
+ * Zusammengesetzte Angaben wie „Musterdorf (Kreis Beispiel)" zählen zusätzlich mit jedem Teil ab drei Buchstaben.
+ */
+export function termsFromDataset(dataset) {
+  const texts = [
+    ...dataset.persons.flatMap((person) => person.names.map((name) => name.surname)),
+    ...dataset.places.flatMap((place) => [place.historicalName, place.modernName]),
+  ];
+  const terms = texts.filter(Boolean).flatMap((text) => [text, ...text.split(/[/,;()]/)]);
+  return [...new Set(terms.map((term) => term.trim()).filter((term) => /\p{L}{3}/u.test(term)))];
+}
+
+/** Zeilen, die Git einem pre-push-Hook übergibt: `<lokaler Ref> <Hash> <entfernter Ref> <Hash>`; Löschungen fallen weg. */
+export function parsePushLines(text) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim().split(/\s+/))
+    .filter((parts) => parts.length === 4 && !/^0+$/.test(parts[1]))
+    .map(([localRef, localSha, remoteRef]) => ({ localRef, localSha, remoteRef }));
+}
+
 /** Alle Schreibweisen eines Begriffs mit aufgelösten Umlauten, z. B. „Mühle" → mühle, muehle, muhle. */
 export function expandVariants(term) {
   let variants = [''];

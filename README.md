@@ -16,6 +16,10 @@ Persönliche Daten kommen nie in dieses Repository ([ADR 0001](docs/adr/0001-per
   - Dateien aus `private/` enthält,
   - Bilder, PDFs, GEDCOM- oder ZIP-Dateien außerhalb der erlaubten Ordner enthält,
   - Begriffe aus der Sperrliste `private/sperrliste.txt` enthält, ob in Dateien, Dateinamen, der Commit-Nachricht oder der Git-Absenderadresse.
+- Gesperrt sind zusätzlich alle Nachnamen und Orte aus `private/daten/stammbaum.json`; so sind neue Personen sofort geschützt. Allerweltsnamen, die auch im Demo-Stammbaum stehen, kommen in `private/sperrliste-ausnahmen.txt`.
+- Vor jedem `git push` prüft der Wächter noch einmal alle Commits, die hochgeladen werden: Dateien, Nachrichten, Absender, Namen von Branches und Tags.
+- Der **Browser** darf nur mit der App selbst sprechen (Content-Security-Policy in `server/app.ts`): Die Seite kann nichts von außen laden und nichts nach außen senden. Portal-Links öffnen sich nur per Klick.
+- Der **Server** läuft mit begrenztem Dateizugriff (Berechtigungsmodell von Node, `server/main.ts`): lesen nur im Projektordner, schreiben nur in `private/daten` und `private/sicherungen`, keine anderen Programme. Netzwerkverbindungen begrenzt das nicht.
 - `git commit --no-verify` ist in diesem Repo tabu, denn damit würde der Wächter umgangen.
 
 ## Einrichtung
@@ -52,7 +56,7 @@ Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit
 
 | Ordner | Inhalt |
 |---|---|
-| `server/` | Lokaler Hono-Server: Laden und Speichern mit Konfliktschutz (`speicher.ts`), Sicherungskopien, Sicherungspaket (`zip.ts`), Desktop-Verknüpfung, Bildkacheln, Start (`main.ts`) |
+| `server/` | Lokaler Hono-Server: Laden und Speichern mit Konfliktschutz (`speicher.ts`), Sicherungskopien, Sicherungspaket (`zip.ts`), Bildkacheln; `main.ts` startet den Server (`dienst.ts`) mit begrenztem Dateizugriff, öffnet den Browser und legt die Desktop-Verknüpfung an |
 | `src/domain/` | Datenmodell (`schema.ts`), Generationen, Ahnennummern, Schutzregel, Deutung von Wortlaut und Datumseingaben |
 | `src/app/` | Oberfläche (React): `App.tsx` (Tabs, Speichern, Rückgängig), `modell.ts` (Anzeige-Modell), `Steckbrief.tsx` |
 | `src/app/stammbaum/` | Gesamtplan: Anordnung (`layout.ts`) mit Geometrieprüfung, Darstellung, Zoom |

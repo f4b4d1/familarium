@@ -2,9 +2,8 @@
 // Er ist nur auf diesem Rechner erreichbar (127.0.0.1) und nimmt nur Anfragen an, die sich als
 // „localhost" ausweisen. Das verhindert, dass fremde Webseiten im Browser auf die Daten zugreifen.
 
-import { execFile } from 'node:child_process';
-import { access, readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { findBrokenReferences } from '../src/domain/dataset.ts';
@@ -24,14 +23,35 @@ export interface Ordner {
   oberflaeche?: string;
   /** Der ganze Ordner `private`, Inhalt des Sicherungspakets; ohne ihn gibt es kein Paket. */
   privat?: string;
-  /** `Familarium starten.cmd`, Ziel der Desktop-Verknüpfung; ohne sie gibt es keine Verknüpfung. */
-  startskript?: string;
+  /** Legt die Desktop-Verknüpfung an und liefert ihren Pfad (main.ts); fehlt außerhalb von Windows. */
+  verknuepfung?: () => Promise<string>;
 }
 
 /** Nur aus diesem Ordner kommt nichts ins Sicherungspaket: Er lässt sich mit `npm run medien` neu erzeugen. */
 const NICHT_SICHERN = ['medien/abgeleitet'];
 
 const ERLAUBTE_HOSTS = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
+
+/**
+ * Regeln für den Browser: Die Seite darf nur mit diesem Server sprechen und nichts von außen laden. Selbst eingeschleuster
+ * Code könnte so keine Daten an fremde Adressen schicken. Links zu Portalen öffnen sich weiterhin per Klick.
+ */
+const SCHUTZKOPFZEILEN = {
+  'Content-Security-Policy': [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+};
 const BILDNAME = /^[\w-]+$/;
 const DATEINAME = /^[\w-]+(\.[\w-]+)*\.(jpe?g|png|webp)$/i;
 
@@ -39,6 +59,11 @@ export function erstelleApp(ordner: Ordner) {
   const ort: Speicherort = { datei: join(ordner.daten, 'stammbaum.json'), sicherungen: ordner.sicherungen };
   const einstellungsdatei = join(ordner.daten, 'einstellungen.json');
   const app = new Hono();
+
+  app.use('*', async (c, next) => {
+    await next();
+    for (const [name, wert] of Object.entries(SCHUTZKOPFZEILEN)) c.header(name, wert);
+  });
 
   app.use('*', async (c, next) => {
     if (!ERLAUBTE_HOSTS.test(c.req.header('host') ?? '')) return c.text('Nur auf diesem Rechner erreichbar.', 403);
@@ -110,32 +135,9 @@ export function erstelleApp(ordner: Ordner) {
   // Verknüpfung „Familarium“ auf dem Desktop, die `Familarium starten.cmd` aufruft (nur Windows).
   app.post('/api/verknuepfung', async (c) => {
     if (!c.req.header('content-type')?.startsWith('application/json')) return c.json({ fehler: ['Nur JSON erlaubt.'] }, 415);
-    if (!ordner.startskript || process.platform !== 'win32') return c.json({ fehler: ['Die Verknüpfung gibt es nur unter Windows.'] }, 501);
-    const ziel = resolve(ordner.startskript);
-    const symbol = resolve(ordner.medien, 'abgeleitet', 'familarium.ico');
-    const mitSymbol = await access(symbol).then(() => true, () => false);
-    // Pfade über Umgebungsvariablen statt im Befehl: so stören Leerzeichen und Anführungszeichen nicht.
-    const befehl = [
-      '$desktop = [Environment]::GetFolderPath("Desktop")',
-      '$pfad = Join-Path $desktop "Familarium.lnk"',
-      '$v = (New-Object -ComObject WScript.Shell).CreateShortcut($pfad)',
-      '$v.TargetPath = $env:FAMILARIUM_ZIEL',
-      '$v.WorkingDirectory = Split-Path $env:FAMILARIUM_ZIEL',
-      '$v.Description = "Familarium starten"',
-      'if ($env:FAMILARIUM_SYMBOL) { $v.IconLocation = $env:FAMILARIUM_SYMBOL }',
-      '$v.Save()',
-      'Write-Output $pfad',
-    ].join('; ');
+    if (!ordner.verknuepfung) return c.json({ fehler: ['Die Verknüpfung gibt es nur unter Windows.'] }, 501);
     try {
-      const pfad = await new Promise<string>((fertig, fehler) => {
-        execFile(
-          'powershell.exe',
-          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', befehl],
-          { env: { ...process.env, FAMILARIUM_ZIEL: ziel, FAMILARIUM_SYMBOL: mitSymbol ? symbol : '' }, timeout: 20_000, windowsHide: true },
-          (problem, ausgabe) => (problem ? fehler(problem) : fertig(ausgabe.trim())),
-        );
-      });
-      return c.json({ pfad });
+      return c.json({ pfad: await ordner.verknuepfung() });
     } catch (problem) {
       return c.json({ fehler: [problem instanceof Error ? problem.message : String(problem)] }, 500);
     }

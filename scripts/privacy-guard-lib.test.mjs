@@ -5,7 +5,9 @@ import {
   expandVariants,
   isBinary,
   parseBlocklist,
+  parsePushLines,
   stripCommitComments,
+  termsFromDataset,
 } from './privacy-guard-lib.mjs';
 
 // Alle Namen hier sind erfunden. Echte Familiennamen dürfen auch in Tests nicht vorkommen.
@@ -14,6 +16,23 @@ describe('parseBlocklist', () => {
   it('ignoriert Leerzeilen und Kommentare und entfernt Doppelte', () => {
     const text = '# Nachnamen\nZwiebelmann\n\n  Quastbeck  # aus dem Original\nZwiebelmann\r\n';
     expect(parseBlocklist(text)).toEqual(['Zwiebelmann', 'Quastbeck']);
+  });
+});
+
+describe('termsFromDataset', () => {
+  it('sammelt Nachnamen und Orte, auch die Teile zusammengesetzter Angaben', () => {
+    const terms = termsFromDataset({
+      persons: [{ names: [{ given: 'Ole', surname: 'Zwiebelmann' }, { surname: 'Quastbeck' }] }, { names: [{ given: 'Testkind' }] }],
+      places: [{ historicalName: 'Mühlbrück (Kreis Tannwiesen)' }, { historicalName: '?', modernName: 'Quastbeck' }],
+    });
+    expect(terms).toEqual(['Zwiebelmann', 'Quastbeck', 'Mühlbrück (Kreis Tannwiesen)', 'Mühlbrück', 'Kreis Tannwiesen']);
+  });
+});
+
+describe('parsePushLines', () => {
+  it('liest die Zeilen von Git und lässt gelöschte Branches weg', () => {
+    const text = `refs/heads/main abc123 refs/heads/main def456\n(delete) ${'0'.repeat(40)} refs/heads/alt def456\n`;
+    expect(parsePushLines(text)).toEqual([{ localRef: 'refs/heads/main', localSha: 'abc123', remoteRef: 'refs/heads/main' }]);
   });
 });
 

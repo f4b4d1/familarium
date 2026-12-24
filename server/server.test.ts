@@ -52,6 +52,15 @@ describe('Server', () => {
     expect(antwort.status).toBe(403);
   });
 
+  it('verbietet dem Browser bei jeder Antwort Verbindungen nach außen', async () => {
+    for (const [pfad, host] of [['/api/stammbaum', HOST.host], ['/gibt-es-nicht', HOST.host], ['/api/stammbaum', 'fremd.example']] as const) {
+      const regeln = (await app.request(pfad, { headers: { host } })).headers.get('content-security-policy') ?? '';
+      expect(regeln).toContain("default-src 'none'");
+      expect(regeln).toContain("connect-src 'self'");
+      expect(regeln).not.toMatch(/https?:|\*|unsafe/);
+    }
+  });
+
   it('speichert, legt eine Sicherung an und zählt die Änderung', async () => {
     const { version, daten } = await laden();
     const mitOrt = daten as typeof daten & { places: unknown[] };
@@ -191,7 +200,20 @@ describe('Sicherung auf die externe Festplatte', () => {
     expect(Date.now() - new Date(status.letzteSicherung).getTime()).toBeLessThan(60_000);
   });
 
-  it('legt ohne Startskript keine Verknüpfung an', async () => {
+  it('legt die Verknüpfung über die mitgegebene Funktion an und meldet Fehler', async () => {
+    const anlegen = (verknuepfung: () => Promise<string>) =>
+      erstelleApp({ daten: ordner, medien: ordner, sicherungen: ordner, verknuepfung }).request('/api/verknuepfung', {
+        method: 'POST',
+        headers: { ...HOST, 'content-type': 'application/json' },
+        body: '{}',
+      });
+    expect(await (await anlegen(async () => 'Familarium.lnk')).json()).toEqual({ pfad: 'Familarium.lnk' });
+    const fehler = await anlegen(async () => Promise.reject(new Error('geht nicht')));
+    expect(fehler.status).toBe(500);
+    expect(await fehler.json()).toEqual({ fehler: ['geht nicht'] });
+  });
+
+  it('legt ohne diese Funktion keine Verknüpfung an', async () => {
     const antwort = await app.request('/api/verknuepfung', { method: 'POST', headers: { ...HOST, 'content-type': 'application/json' }, body: '{}' });
     expect(antwort.status).toBe(501);
   });

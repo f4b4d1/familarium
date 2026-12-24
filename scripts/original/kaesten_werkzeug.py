@@ -7,7 +7,8 @@ Zwei Seiten:
             speichert jede Änderung sofort dorthin (Sicherung beim Start: beziehungen-sicherung.json).
 - /pruefen  Prüf-Ansicht für die Prüfliste (private/arbeit/pruefliste.json, erzeugt von baue_datenbestand.ts):
             Bildausschnitt (private/arbeit/pruef-bilder/, erzeugt von pruef_bilder.py), Wortlaut und Deutung.
-            Entscheidungen landen in private/arbeit/pruef-entscheidungen.json; baue_datenbestand.ts wendet sie an.
+            Entscheidungen landen in private/arbeit/pruef-entscheidungen.json. In die App fließen sie nicht mehr: Dort ist
+            private/daten/stammbaum.json führend, ein Neubau würde die Änderungen aus der App ersetzen.
 Alle Koordinaten beziehen sich auf das Originalfoto (breite × hoehe).
 """
 
@@ -15,7 +16,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import threading
 import webbrowser
@@ -36,7 +36,6 @@ REVIEW_PAGE = Path(__file__).with_name("pruefen.html")
 REVIEW_LIST = WORK / "pruefliste.json"
 DECISIONS = WORK / "pruef-entscheidungen.json"
 CROPS = WORK / "pruef-bilder"
-BUILDER = ROOT / "scripts" / "original" / "baue_datenbestand.ts"
 decision_lock = threading.Lock()
 
 
@@ -86,11 +85,6 @@ def save_decision(payload) -> bool:
             decisions[payload["schluessel"]] = {**decision, "am": date.today().isoformat()}
         write_json(DECISIONS, decisions)
     return True
-
-
-def rebuild() -> tuple[bool, str]:
-    result = subprocess.run(["node", str(BUILDER)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=180)
-    return result.returncode == 0, (result.stdout + result.stderr).strip()
 
 
 def ensure_display_photo(meta: dict) -> None:
@@ -146,10 +140,6 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/entscheidung":
             ok = save_decision(data)
             self.send(200 if ok else 400, b"ok" if ok else b"ungueltige Entscheidung", "text/plain")
-            return
-        if self.path == "/neu-bauen":
-            ok, output = rebuild()
-            self.send(200 if ok else 500, output.encode("utf-8"), "text/plain; charset=utf-8")
             return
         if self.path != "/daten":
             self.send(404, b"nicht gefunden", "text/plain")
