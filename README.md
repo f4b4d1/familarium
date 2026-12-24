@@ -41,7 +41,7 @@ git config user.email "<id>+<benutzername>@users.noreply.github.com"
 Doppelklick auf `Familarium starten.cmd` oder:
 
 ```sh
-npm start          # baut die Oberfläche und startet den Server auf http://127.0.0.1:4800
+npm start          # baut die Oberfläche, falls sich etwas geändert hat, und startet den Server auf http://127.0.0.1:4800
 ```
 
 Die App liest und schreibt `private/daten/stammbaum.json`. Sie speichert nur, wenn die Datei seit dem Laden unverändert ist, und legt vor jedem Speichern eine Sicherungskopie in `private/sicherungen/` an (die letzten 50 und eine pro Tag).

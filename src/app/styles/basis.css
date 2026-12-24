@@ -1,6 +1,12 @@
 /* Farbwelten, Grundlayout und Steckbrief; übernommen aus den Entwürfen (prototypes/styles.css). */
 
 
+:root {
+  color-scheme: light;
+  /* Rollbalken in den Farben der App; vererbt sich auf alle Bereiche. */
+  scrollbar-color: var(--line) transparent;
+}
+
 :root,
 :root[data-theme='archiv'] {
   --bg: #f4efe4;
@@ -38,6 +44,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode='light'])[data-theme='archiv'] {
+    color-scheme: dark;
     --bg: #1b1916;
     --surface: #25221e;
     --surface-2: #2f2b25;
@@ -52,6 +59,7 @@
     --band: #22201c;
   }
   :root:not([data-mode='light'])[data-theme='wappen'] {
+    color-scheme: dark;
     --bg: #131927;
     --surface: #1b2335;
     --surface-2: #232d43;
@@ -68,6 +76,7 @@
 }
 
 :root[data-mode='dark'][data-theme='archiv'] {
+  color-scheme: dark;
   --bg: #1b1916;
   --surface: #25221e;
   --surface-2: #2f2b25;
@@ -83,6 +92,7 @@
 }
 
 :root[data-mode='dark'][data-theme='wappen'] {
+  color-scheme: dark;
   --bg: #131927;
   --surface: #1b2335;
   --surface-2: #232d43;

@@ -31,6 +31,15 @@ DATA = WORK / "beziehungen.json"
 BACKUP = WORK / "beziehungen-sicherung.json"
 DISPLAY = WORK / "foto-anzeige.jpg"
 PORT = 8765
+OWN_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+# Die Seiten dürfen nur mit diesem Werkzeug sprechen und nichts von außen laden oder nach außen senden.
+PROTECTION = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; "
+    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
 LISTS = ("personen", "ehen", "infos", "generationslinien")
 REVIEW_PAGE = Path(__file__).with_name("pruefen.html")
 REVIEW_LIST = WORK / "pruefliste.json"
@@ -113,10 +122,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "max-age=86400" if cache else "no-store")
+        for name, value in PROTECTION.items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
+    def own_page(self) -> bool:
+        """Nur Anfragen der eigenen Seiten: Fremde Webseiten im Browser kommen so weder an die Daten noch ans Speichern."""
+        origin = self.headers.get("Origin")
+        ok = self.headers.get("Host") in OWN_HOSTS and (origin is None or origin in {f"http://{host}" for host in OWN_HOSTS})
+        if ok and self.command == "POST":  # Formulare fremder Seiten können kein JSON schicken
+            ok = self.headers.get_content_type() == "application/json"
+        if not ok:
+            self.close_connection = True
+            self.send(403, "Nur für die Seiten dieses Werkzeugs.".encode("utf-8"), "text/plain; charset=utf-8")
+        return ok
+
     def do_GET(self) -> None:
+        if not self.own_page():
+            return
         if self.path in ("/", "/index.html"):
             self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/foto.jpg":
@@ -133,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, b"nicht gefunden", "text/plain")
 
     def do_POST(self) -> None:
+        if not self.own_page():
+            return
         try:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8") or "null")
         except (ValueError, UnicodeDecodeError):
@@ -156,6 +182,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # Sonst könnten sich unter Windows zwei Programme denselben Port teilen, und die Seite spräche mit dem falschen.
+    allow_reuse_address = False
+
+
 def main() -> None:
     global DATA, BACKUP
     sys.stdout.reconfigure(encoding="utf-8")
@@ -167,7 +198,10 @@ def main() -> None:
     meta = json.loads(DATA.read_text(encoding="utf-8"))
     ensure_display_photo(meta)
     shutil.copyfile(DATA, BACKUP)
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    try:
+        server = Server(("127.0.0.1", PORT), Handler)
+    except OSError:
+        sys.exit(f"Port {PORT} ist schon belegt. Bitte das andere Programm (oder ein zweites offenes Werkzeug) zuerst beenden.")
     url = f"http://127.0.0.1:{PORT}/" + ("pruefen" if "--pruefen" in sys.argv else "")
     if not CROPS.exists():
         print("Hinweis: Bildausschnitte fehlen – zuerst scripts/original/pruef_bilder.py ausführen.")

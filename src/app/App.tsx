@@ -269,7 +269,9 @@ export function App() {
             ) : !modell ? (
               <Platzhalter titel="Einen Moment …" text="Der Stammbaum wird geladen." />
             ) : tab === 'einstellungen' ? (
-              <Einstellungen darstellung={darstellung} status={status} setStatus={setStatus} />
+              <div className="fuellt">
+                <Einstellungen darstellung={darstellung} status={status} setStatus={setStatus} />
+              </div>
             ) : null}
             {/* Stammbaum, Personenliste und Recherche bleiben eingehängt, damit Ausschnitt, eingeklappte Äste, Suche und
                 Filter beim Tab-Wechsel erhalten bleiben. */}
@@ -285,7 +287,7 @@ export function App() {
                   <Recherche m={modell} selected={auswahl} onSelect={setSelected} fokus={frageFokus} />
                 </div>
                 {tab === 'statistik' ? (
-                  <div className="fuellt rollt">
+                  <div className="fuellt">
                     <Statistik m={modell} selected={auswahl} onZeigen={(id) => (modell.imBaum(id) ? imBaumZeigen(id) : setSelected(id))} />
                   </div>
                 ) : null}

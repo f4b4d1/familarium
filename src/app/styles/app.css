@@ -62,8 +62,6 @@
 }
 
 .seite {
-  height: 100%;
-  overflow-y: auto;
   margin: 0 auto;
   padding: 32px 24px 60px;
 }
@@ -101,8 +99,10 @@
 
 /* ── Tab Personen ─────────────────────────────────────────────────────────── */
 
+/* Hier rollt der ganze Bereich statt nur der Spalte: So sitzt der Rollbalken am Fensterrand. */
 .fuellt {
   height: 100%;
+  overflow-y: auto;
 }
 
 .seite.breit {
@@ -788,15 +788,7 @@ svg.foto {
 
 /* ── Tab Statistik ────────────────────────────────────────────────────────── */
 
-/* Hier rollt der ganze Bereich statt nur der Spalte: So sitzt der Rollbalken am Fensterrand. */
-.fuellt.rollt {
-  overflow-y: auto;
-  scrollbar-color: var(--line) transparent;
-}
-
 .seite.statistik {
-  height: auto;
-  overflow: visible;
   padding-top: 24px;
 }
 

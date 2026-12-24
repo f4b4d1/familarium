@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
-    "start": "npm run medien --silent && vite build --logLevel warn && node server/main.ts",
+    "start": "npm run medien --silent && node scripts/oberflaeche.mjs && node server/main.ts",
     "server": "node server/main.ts --ohne-browser --ohne-oberflaeche",
     "dev": "vite",
     "medien": ".venv\\Scripts\\python -I scripts/medien_vorbereiten.py",

@@ -192,7 +192,7 @@ export function Gesamtplan({ m, selected, onSelect, fokus }: {
     if (started.current || !ready) return;
     started.current = true;
     const top = layout.boxes.find((box) => box.kind === 'ancestor') ?? layout.boxes.find((box) => box.kind === 'descendant')!;
-    showTop(top.x + BOX_W / 2, top.y - 110, 0.85);
+    showTop(top.x + BOX_W / 2, top.y - 20, 0.85);
   }, [ready, layout, showTop]);
 
   /** Klappt den Weg zur Person auf und zeigt sie in der Mitte. */
@@ -334,7 +334,7 @@ export function Gesamtplan({ m, selected, onSelect, fokus }: {
       <div className="gen-labels" aria-hidden>
         {generationsRange.map((generation) => {
           const top = view.y + (layout.rowY(generation) + BOX_H / 2) * view.k;
-          if (top < 60 || top > size.height - 10) return null;
+          if (top < 12 || top > size.height - 10) return null;
           return (
             <div key={generation} className="gen-label" style={{ top }}>
               {formatGeneration(generation)}
