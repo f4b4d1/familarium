@@ -12,6 +12,7 @@ import { Personen } from './personen/Personen.tsx';
 import { Recherche } from './recherche/Recherche.tsx';
 import { findeVorschlaege } from './recherche/vorschlaege.ts';
 import { Gesamtplan } from './stammbaum/Gesamtplan.tsx';
+import { Statistik } from './statistik/Statistik.tsx';
 import { Steckbrief } from './Steckbrief.tsx';
 
 const TABS = [
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'personen', label: 'Personen' },
   { id: 'recherche', label: 'Recherche' },
   { id: 'original', label: 'Original' },
+  { id: 'statistik', label: 'Statistik' },
   { id: 'einstellungen', label: 'Einstellungen' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
@@ -282,6 +284,11 @@ export function App() {
                 <div className={tab === 'recherche' ? 'fuellt' : 'verborgen'}>
                   <Recherche m={modell} selected={auswahl} onSelect={setSelected} fokus={frageFokus} />
                 </div>
+                {tab === 'statistik' ? (
+                  <div className="fuellt rollt">
+                    <Statistik m={modell} selected={auswahl} onZeigen={(id) => (modell.imBaum(id) ? imBaumZeigen(id) : setSelected(id))} />
+                  </div>
+                ) : null}
                 <div className={tab === 'original' ? undefined : 'verborgen'}>
                   <Original m={modell} selected={auswahl} onSelect={setSelected} fokus={originalFokus} />
                 </div>

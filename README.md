@@ -4,7 +4,7 @@
 
 Eine lokale Web-App zur Ahnenforschung: Stammbaum ansehen, Angaben mit Quellen belegen, Lücken recherchieren. Sie läuft nur auf dem eigenen Rechner.
 
-> **Status:** im Aufbau (App Version 1). Stammbaum, Personen, Original, Steckbrief mit Bearbeiten, Recherche und Einstellungen mit Sicherung laufen.
+> **Status:** im Aufbau (App Version 1). Stammbaum, Personen, Original, Steckbrief mit Bearbeiten, Recherche, Statistik und Einstellungen mit Sicherung laufen.
 
 ## Datenschutz zuerst
 
@@ -63,6 +63,7 @@ Zum Entwickeln: `npm run server` und `npm run dev` gleichzeitig (Oberfläche mit
 | `src/app/personen/` | Tab Personen: Liste, Suche, Filter |
 | `src/app/original/` | Tab Original: Foto als Kacheln, markierte Kästchen |
 | `src/app/recherche/` | Tab Recherche: Vorschläge bestätigen (`vorschlaege.ts`), Forschungsfragen mit Suchversuchen, Lücken nach Stufen (`luecken.ts`), Portal-Links und Archivanfrage (`naechsteSchritte.ts`) |
+| `src/app/statistik/` | Tab Statistik: Kennzahlen, Diagramme (Geburten, Alter, Generationen), Bestenlisten (meiste Kinder, am ältesten geworden …) und häufigste Namen, Orte, Berufe (`statistik.ts`); Namen springen in den Stammbaum |
 | `src/app/bearbeiten/` | Bearbeiten: alle Datenänderungen (`aenderungen.ts`), Formulare, Dialog |
 | `scripts/` | Datenschutz-Wächter, Bildvorbereitung, Werkzeuge der Übertragung (`original/`) |
 | `demo/` | Erfundener Demo-Stammbaum für Tests |

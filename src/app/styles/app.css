@@ -785,3 +785,241 @@ svg.foto {
 .anleitung-mehr .anleitung {
   margin-top: 8px;
 }
+
+/* ── Tab Statistik ────────────────────────────────────────────────────────── */
+
+/* Hier rollt der ganze Bereich statt nur der Spalte: So sitzt der Rollbalken am Fensterrand. */
+.fuellt.rollt {
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
+}
+
+.seite.statistik {
+  height: auto;
+  overflow: visible;
+  padding-top: 24px;
+}
+
+.statistik h2 {
+  margin: 28px 0 12px;
+}
+
+.statistik h2:first-child {
+  margin-top: 0;
+}
+
+.kennzahlen {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.kennzahl {
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.kennzahl-wert {
+  font-family: var(--heading-font);
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.kennzahl-titel {
+  font-weight: 600;
+  margin: 4px 0 2px;
+}
+
+.statistik-hinweis {
+  margin: -6px 0 12px;
+}
+
+.statistik-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.seite .statistik-karte {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.statistik-karte h3 {
+  font-size: 1.1rem;
+}
+
+.statistik-karte > p {
+  margin: 2px 0 10px;
+}
+
+.bestenliste {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.bestenliste li {
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.bestenliste li:last-child {
+  border-bottom: 0;
+}
+
+.bestenliste li > div {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.bestenliste-name {
+  width: calc(100% - 7em);
+}
+
+.bestenliste-wert {
+  width: 7em;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bestenliste .linklike.gewaehlt {
+  font-weight: 700;
+}
+
+.seite .statistik-karte .statistik-rest {
+  margin: 8px 0 0;
+}
+
+.statistik-pruefen {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.statistik-pruefen p {
+  margin: 0 0 4px;
+}
+
+.statistik-pruefen .bestenliste {
+  list-style: none;
+  padding-left: 0;
+}
+
+/* Diagramme: eine Farbe, Länge über --anteil (0 bis 1) aus Statistik.tsx. */
+.saeulen {
+  display: flex;
+  /* Unten in der Karte, damit die Grundlinien nebeneinander auf gleicher Höhe liegen. */
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saeulen li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+}
+
+.saeule-flaeche {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 170px;
+  border-bottom: 1px solid var(--line);
+}
+
+.saeule-zahl {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.saeule {
+  width: min(24px, calc(100% - 4px));
+  height: calc(var(--anteil) * 145px);
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+
+.saeule-name {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.saeulen li:hover .saeule,
+.haeufigkeiten li:hover .haeufigkeit-balken {
+  filter: brightness(1.2);
+}
+
+.saeulen li:hover::after {
+  content: attr(data-hinweis);
+  position: absolute;
+  bottom: calc(100% - 20px);
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  color: var(--bg);
+  background: var(--ink);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+/* Am Rand der Karte bleibt der Hinweis innerhalb der Karte. */
+.saeulen li:nth-child(-n + 3):hover::after {
+  left: 0;
+  transform: none;
+}
+
+.saeulen li:nth-last-child(-n + 3):hover::after {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.haeufigkeiten {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.haeufigkeiten li {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) 1fr 2em;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+}
+
+.haeufigkeit-name {
+  overflow-wrap: anywhere;
+}
+
+.haeufigkeit-balken {
+  width: calc(var(--anteil) * 100%);
+  height: 12px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+.haeufigkeit-zahl {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
